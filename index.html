@@ -1,0 +1,399 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dengue Early Warning System</title>
+
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    body { background: #f4f6f9; color: #222; padding-bottom: 40px; }
+
+    header {
+      background: #1b2a4a;
+      color: #fff;
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    header h1 { font-size: 1.5rem; margin-bottom: 4px; }
+    header p { font-size: 0.95rem; color: #cfd8e3; }
+    .nav-btn {
+      background: #ff9800;
+      color: #fff;
+      text-decoration: none;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 0.9rem;
+    }
+    .nav-btn:hover { background: #e68900; }
+
+    .container { max-width: 1100px; margin: 20px auto; padding: 0 15px; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: #fff;
+      padding: 14px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      text-align: center;
+    }
+    .card .label { font-size: 0.85rem; color: #666; margin-bottom: 6px; }
+    .card .value { font-size: 1.4rem; font-weight: bold; color: #1b2a4a; }
+
+    .panel {
+      background: #fff;
+      padding: 16px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      margin-bottom: 20px;
+    }
+    .panel h2 { font-size: 1.15rem; margin-bottom: 10px; color: #1b2a4a; }
+
+    #map { height: 400px; width: 100%; border-radius: 6px; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-top: 10px;
+      font-size: 0.85rem;
+    }
+    .dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .green { background: #2ecc71; }
+    .yellow { background: #f1c40f; }
+    .red { background: #e74c3c; }
+
+    .status-note { font-size: 0.85rem; color: #666; margin-top: 8px; }
+    canvas { max-height: 300px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>Dengue Early Warning System</h1>
+      <p>Mosquito buzz + medical shop sales. Alarm only when both rise.</p>
+    </div>
+    <a class="nav-btn" href="shop.html">Medical Shop Entry →</a>
+  </header>
+
+  <div class="container">
+    <!-- Live ThingSpeak Cards -->
+    <div class="cards">
+      <div class="card">
+        <div class="label">Buzz Count (Live)</div>
+        <div class="value" id="val-buzz">--</div>
+      </div>
+      <div class="card">
+        <div class="label">Temperature (°C)</div>
+        <div class="value" id="val-temp">--</div>
+      </div>
+      <div class="card">
+        <div class="label">Humidity (%)</div>
+        <div class="value" id="val-hum">--</div>
+      </div>
+      <div class="card">
+        <div class="label">Rain (%)</div>
+        <div class="value" id="val-rain">--</div>
+      </div>
+      <div class="card">
+        <div class="label">Medicine Sales</div>
+        <div class="value" id="val-med">--</div>
+      </div>
+      <div class="card">
+        <div class="label">Last Updated</div>
+        <div class="value" id="val-time" style="font-size: 1rem;">--</div>
+      </div>
+    </div>
+
+    <!-- Map Panel -->
+    <div class="panel">
+      <h2>Chennai Ward Risk Map</h2>
+      <div id="map"></div>
+      <div class="legend">
+        <span><span class="dot green"></span><strong>GREEN:</strong> Normal (both signals normal)</span>
+        <span><span class="dot yellow"></span><strong>YELLOW:</strong> Watch (one signal high)</span>
+        <span><span class="dot red"></span><strong>RED:</strong> High Risk (both buzz & sales > 1.5x normal)</span>
+      </div>
+      <div class="status-note" id="api-status">Loading live data from ThingSpeak...</div>
+    </div>
+
+    <!-- Chart Panel -->
+    <div class="panel">
+      <h2>Last 50 Readings: Buzz Count vs. Medicine Sales</h2>
+      <canvas id="trendChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Leaflet & Chart.js CDNs -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    const THINGSPEAK_URL = "https://api.thingspeak.com/channels/3627947/feeds.json?api_key=9DRF3POA69CZVLT8&results=50";
+
+    // Ward data: Ward 1 is updated live from ThingSpeak. Wards 2-6 use realistic sample data.
+    const wards = [
+      {
+        id: 1,
+        name: "Ward 1 - Koyambedu (LIVE)",
+        lat: 13.0694,
+        lng: 80.1948,
+        baseBuzz: 20,
+        baseMed: 15,
+        buzz: null,
+        med: null,
+        temp: null,
+        hum: null,
+        rain: null,
+        isLive: true
+      },
+      {
+        id: 2,
+        name: "Ward 2 - Anna Nagar",
+        lat: 13.0850,
+        lng: 80.2101,
+        baseBuzz: 18,
+        baseMed: 14,
+        buzz: 32,   // > 1.5x (high)
+        med: 26,    // > 1.5x (high) -> RED
+        temp: 31.2,
+        hum: 76,
+        rain: 20,
+        isLive: false
+      },
+      {
+        id: 3,
+        name: "Ward 3 - T. Nagar",
+        lat: 13.0418,
+        lng: 80.2341,
+        baseBuzz: 22,
+        baseMed: 18,
+        buzz: 38,   // > 1.5x (high)
+        med: 20,    // normal -> YELLOW
+        temp: 32.0,
+        hum: 70,
+        rain: 10,
+        isLive: false
+      },
+      {
+        id: 4,
+        name: "Ward 4 - Adyar",
+        lat: 13.0012,
+        lng: 80.2565,
+        baseBuzz: 15,
+        baseMed: 12,
+        buzz: 14,   // normal
+        med: 11,    // normal -> GREEN
+        temp: 30.5,
+        hum: 74,
+        rain: 5,
+        isLive: false
+      },
+      {
+        id: 5,
+        name: "Ward 5 - Velachery",
+        lat: 12.9815,
+        lng: 80.2180,
+        baseBuzz: 25,
+        baseMed: 20,
+        buzz: 28,   // normal
+        med: 35,    // > 1.5x (high) -> YELLOW
+        temp: 31.8,
+        hum: 82,
+        rain: 45,
+        isLive: false
+      },
+      {
+        id: 6,
+        name: "Ward 6 - Mylapore",
+        lat: 13.0339,
+        lng: 80.2619,
+        baseBuzz: 16,
+        baseMed: 15,
+        buzz: 17,   // normal
+        med: 14,    // normal -> GREEN
+        temp: 30.8,
+        hum: 72,
+        rain: 0,
+        isLive: false
+      }
+    ];
+
+    function fmt(val) {
+      return (val === null || val === undefined || val === "" || Number.isNaN(Number(val))) ? "--" : val;
+    }
+
+    function getRiskInfo(ward) {
+      const b = Number(ward.buzz);
+      const m = Number(ward.med);
+      const buzzValid = ward.buzz !== null && ward.buzz !== "" && !Number.isNaN(b);
+      const medValid = ward.med !== null && ward.med !== "" && !Number.isNaN(m);
+
+      const buzzHigh = buzzValid && b > ward.baseBuzz * 1.5;
+      const medHigh = medValid && m > ward.baseMed * 1.5;
+
+      if (buzzHigh && medHigh) {
+        return { level: "RED", color: "#e74c3c", action: "Send fogging team. Alert residents." };
+      } else if (buzzHigh || medHigh) {
+        return { level: "YELLOW", color: "#f1c40f", action: "Monitor closely and inspect standing water." };
+      } else {
+        return { level: "GREEN", color: "#2ecc71", action: "Normal. Keep regular sanitation." };
+      }
+    }
+
+    // Initialize Map centered on Chennai
+    const map = L.map("map").setView([13.045, 80.225], 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "© OpenStreetMap contributors"
+    }).addTo(map);
+
+    const wardLayers = {};
+
+    function renderWards() {
+      wards.forEach((ward) => {
+        const risk = getRiskInfo(ward);
+        const popupHtml = `
+          <div style="min-width:190px; font-size:13px; line-height:1.5;">
+            <strong>${ward.name}</strong><br/>
+            Buzz count: <b>${fmt(ward.buzz)}</b> (normal: ${ward.baseBuzz})<br/>
+            Medicine sales: <b>${fmt(ward.med)}</b> (normal: ${ward.baseMed})<br/>
+            Temperature: <b>${fmt(ward.temp)} °C</b><br/>
+            Humidity: <b>${fmt(ward.hum)} %</b><br/>
+            Rain: <b>${fmt(ward.rain)} %</b><br/>
+            Risk level: <b style="color:${risk.color};">${risk.level}</b><br/>
+            Action: <em>${risk.action}</em>
+          </div>
+        `;
+
+        if (wardLayers[ward.id]) {
+          wardLayers[ward.id].setStyle({ color: risk.color, fillColor: risk.color });
+          wardLayers[ward.id].setPopupContent(popupHtml);
+        } else {
+          const circle = L.circle([ward.lat, ward.lng], {
+            color: risk.color,
+            fillColor: risk.color,
+            fillOpacity: 0.45,
+            radius: 1200,
+            weight: 2
+          }).addTo(map);
+          circle.bindPopup(popupHtml);
+          wardLayers[ward.id] = circle;
+        }
+      });
+    }
+
+    // Initialize Chart.js
+    const ctx = document.getElementById("trendChart").getContext("2d");
+    const trendChart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "Buzz Count (Field 1)",
+            data: [],
+            borderColor: "#1b2a4a",
+            backgroundColor: "rgba(27,42,74,0.1)",
+            tension: 0.25,
+            spanGaps: true
+          },
+          {
+            label: "Medicine Sales (Field 5)",
+            data: [],
+            borderColor: "#e74c3c",
+            backgroundColor: "rgba(231,76,60,0.1)",
+            tension: 0.25,
+            spanGaps: true
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    function latestNonEmpty(feeds, fieldName) {
+      for (let i = feeds.length - 1; i >= 0; i--) {
+        const v = feeds[i][fieldName];
+        if (v !== null && v !== undefined && v !== "") {
+          return v;
+        }
+      }
+      return null;
+    }
+
+    async function fetchLiveData() {
+      const statusEl = document.getElementById("api-status");
+      try {
+        const res = await fetch(THINGSPEAK_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const feeds = data.feeds || [];
+
+        const buzz = latestNonEmpty(feeds, "field1");
+        const temp = latestNonEmpty(feeds, "field2");
+        const hum  = latestNonEmpty(feeds, "field3");
+        const rain = latestNonEmpty(feeds, "field4");
+        const med  = latestNonEmpty(feeds, "field5");
+
+        const lastTime = feeds.length > 0 ? new Date(feeds[feeds.length - 1].created_at).toLocaleTimeString() : "--";
+
+        // Update top cards
+        document.getElementById("val-buzz").textContent = fmt(buzz);
+        document.getElementById("val-temp").textContent = fmt(temp);
+        document.getElementById("val-hum").textContent  = fmt(hum);
+        document.getElementById("val-rain").textContent = fmt(rain);
+        document.getElementById("val-med").textContent  = fmt(med);
+        document.getElementById("val-time").textContent = lastTime;
+
+        // Update Ward 1 (LIVE)
+        wards[0].buzz = buzz;
+        wards[0].temp = temp;
+        wards[0].hum  = hum;
+        wards[0].rain = rain;
+        wards[0].med  = med;
+        renderWards();
+
+        // Update Chart
+        trendChart.data.labels = feeds.map((f) => new Date(f.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+        trendChart.data.datasets[0].data = feeds.map((f) => f.field1 ? Number(f.field1) : null);
+        trendChart.data.datasets[1].data = feeds.map((f) => f.field5 ? Number(f.field5) : null);
+        trendChart.update();
+
+        statusEl.textContent = "Live data refreshed (" + feeds.length + " readings loaded). Auto-refreshes every 20 seconds.";
+      } catch (err) {
+        statusEl.textContent = "Could not load live ThingSpeak data right now (" + err.message + "). Showing sample wards.";
+        renderWards();
+      }
+    }
+
+    // Initial render & fetch, then refresh every 20s
+    renderWards();
+    fetchLiveData();
+    setInterval(fetchLiveData, 20000);
+  </script>
+</body>
+</html>
