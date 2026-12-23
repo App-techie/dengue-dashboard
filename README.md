@@ -1,22 +1,17 @@
-﻿# Dengue Early Warning Dashboard
+﻿# Dengue Early Warning System
 
-A static HTML + CSS + JavaScript dashboard (hosted on GitHub Pages) that combines **mosquito buzz counts** from an ESP32 listening box with **daily fever medicine sales** reported by local medical shops.
+A static 3D HTML + CSS + JavaScript dashboard hosted free on GitHub Pages. It combines **mosquito buzz counts** from an ESP32 sensor box with **daily fever medicine sales** from local medical shops.
 
-**Live demo:** https://app-techie.github.io/dengue-dashboard/
+**Live site:** https://app-techie.github.io/dengue-dashboard/
 
-## How It Works
-- **ThingSpeak Channel (`3627947`)** stores live sensor and shop data:
-  - Field 1: Buzz count
-  - Field 2: Temperature (°C)
-  - Field 3: Humidity (%)
-  - Field 4: Rain (%)
-  - Field 5: Medicine sales (fever medicine count)
-- **`index.html`**: Shows a Chennai map with 6 wards (Ward 1 is live from ThingSpeak; Wards 2–6 use sample data), live cards, and a Chart.js line graph of the last 50 readings. Auto-refreshes every 20 seconds.
-- **`shop.html`**: Lets medical shop owners submit daily fever medicine sales directly to ThingSpeak Field 5. The Write API Key is saved only in the browser (`localStorage`), never in the public code.
+## Highlights
+- **3D Chennai Risk Map:** Built with MapLibre GL JS (CARTO Dark Matter) and deck.gl glowing 3D columns. Column height reflects buzz count; color reflects risk level, with slow pulse rings on High Risk wards.
+- **Accessible Dark Glass Design:** WCAG AA contrast, 16px base font, keyboard navigation with focus outlines, screen-reader risk summary, `prefers-reduced-motion` support, and automatic fallback if WebGL is unavailable.
+- **Live + Demo Transparency:** Ward 1 (Koyambedu) pulls live data from ThingSpeak channel `3627947`. Wards 2–6 use clearly labeled Demo data.
+- **Medical Shop Portal (`shop.html`):** Shop owners submit daily fever medicine sales to ThingSpeak Field 5 using a Write API Key stored only in `localStorage`.
 
 ## Risk Rule
-A signal is considered **high** when it is more than **1.5×** that ward's normal baseline value.
-
-- **GREEN**: Buzz normal AND medicine sales normal
-- **YELLOW**: Buzz high OR medicine sales high (only one signal)
-- **RED**: Buzz high AND medicine sales high (both signals agree)
+A signal is **high** when it is more than **1.5×** that ward's baseline value.
+- **Low (Green):** Both buzz count and medicine sales are normal.
+- **Medium (Amber):** Only one signal is high.
+- **High (Red):** Both buzz count and medicine sales are high.

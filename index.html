@@ -5,237 +5,692 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dengue Early Warning System</title>
 
-  <!-- Leaflet Map CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- MapLibre GL CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
 
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
-    body { background: #f4f6f9; color: #222; padding-bottom: 40px; }
+    :root {
+      --bg-deep: #060b16;
+      --bg-navy: #0b1426;
+      --glass: rgba(14, 24, 44, 0.72);
+      --glass-strong: rgba(11, 20, 38, 0.90);
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(45, 212, 191, 0.35);
+      --text: #f1f5f9;
+      --muted: #b0bfd1;
+      --accent: #2dd4bf;
+      --accent-dark: #0f766e;
 
-    header {
-      background: #1b2a4a;
-      color: #fff;
-      padding: 18px 20px;
+      --low: #22c55e;
+      --low-bg: rgba(34, 197, 94, 0.16);
+      --med: #f59e0b;
+      --med-bg: rgba(245, 158, 11, 0.18);
+      --high: #ef4444;
+      --high-bg: rgba(239, 68, 68, 0.20);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; }
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #0f1f3a 0%, var(--bg-deep) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    /* Accessible Focus Outline */
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px; height: 1px;
+      padding: 0; margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap; border: 0;
+    }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(6, 11, 22, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
       align-items: center;
       gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
     }
-    header h1 { font-size: 1.5rem; margin-bottom: 4px; }
-    header p { font-size: 0.95rem; color: #cfd8e3; }
-    .nav-btn {
-      background: #ff9800;
-      color: #fff;
-      text-decoration: none;
-      padding: 10px 16px;
-      border-radius: 6px;
-      font-weight: bold;
-      font-size: 0.9rem;
+    .brand-icon {
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      background: rgba(45, 212, 191, 0.14);
+      border: 1px solid var(--border-strong);
+      display: grid; place-items: center;
+      color: var(--accent);
     }
-    .nav-btn:hover { background: #e68900; }
-
-    .container { max-width: 1100px; margin: 20px auto; padding: 0 15px; }
-
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    .card {
-      background: #fff;
-      padding: 14px;
-      border-radius: 8px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-      text-align: center;
-    }
-    .card .label { font-size: 0.85rem; color: #666; margin-bottom: 6px; }
-    .card .value { font-size: 1.4rem; font-weight: bold; color: #1b2a4a; }
-
-    .panel {
-      background: #fff;
-      padding: 16px;
-      border-radius: 8px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-      margin-bottom: 20px;
-    }
-    .panel h2 { font-size: 1.15rem; margin-bottom: 10px; color: #1b2a4a; }
-
-    #map { height: 400px; width: 100%; border-radius: 6px; }
-
-    .legend {
+    .topbar-right {
       display: flex;
       flex-wrap: wrap;
-      gap: 15px;
-      margin-top: 10px;
+      align-items: center;
+      gap: 16px;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      background: var(--glass);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .live-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--low);
+      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+    }
+    .live-dot.pulse {
+      animation: livePulse 2s infinite;
+    }
+    @keyframes livePulse {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+      70% { box-shadow: 0 0 0 9px rgba(34, 197, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #05201e;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 9px 16px;
+      border-radius: 10px;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .btn-link:hover { background: #5eead4; transform: translateY(-1px); }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 20px 0;
+    }
+
+    /* Hero Heading */
+    .hero-head {
+      margin-bottom: 20px;
+    }
+    .hero-head h1 {
+      font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+    .hero-head p {
+      margin-top: 8px;
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 680px;
+    }
+
+    /* Stat Cards */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .stat-card {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .stat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    .stat-icon {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: rgba(45, 212, 191, 0.12);
+      color: var(--accent);
+      display: grid; place-items: center;
+    }
+    .stat-value {
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .stat-unit {
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 3px;
+    }
+
+    /* Main Workspace: 3D Map + Ward Side Panel */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 16px;
+      margin-bottom: 20px;
+      align-items: stretch;
+    }
+
+    .map-shell {
+      position: relative;
+      min-height: 520px;
+      overflow: hidden;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: #081120;
+    }
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .map-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      background: rgba(8, 17, 32, 0.95);
+      color: var(--muted);
+      z-index: 15;
+    }
+    .map-overlay-legend {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      z-index: 10;
+      background: var(--glass-strong);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
       font-size: 0.85rem;
     }
-    .dot {
-      display: inline-block;
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      margin-right: 5px;
-      vertical-align: middle;
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
     }
-    .green { background: #2ecc71; }
-    .yellow { background: #f1c40f; }
-    .red { background: #e74c3c; }
+    .swatch {
+      width: 11px; height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+    }
 
-    .status-note { font-size: 0.85rem; color: #666; margin-top: 8px; }
-    canvas { max-height: 300px; }
+    /* Floating Hover/Click Card on Map */
+    .map-detail-card {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 12;
+      width: min(310px, calc(100% - 28px));
+      background: var(--glass-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 16px;
+      display: none;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+    .map-detail-card.show { display: block; }
+    .detail-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .detail-title { font-weight: 700; font-size: 1.05rem; }
+    .close-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 6px;
+      width: 28px; height: 28px;
+      cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .close-btn:hover { color: var(--text); border-color: var(--accent); }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 10px 0;
+      font-size: 0.9rem;
+    }
+    .detail-kv {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 7px 9px;
+      border-radius: 8px;
+    }
+    .detail-kv span { display: block; font-size: 0.78rem; color: var(--muted); }
+    .detail-kv strong { font-size: 1rem; color: var(--text); }
+    .detail-action {
+      font-size: 0.9rem;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    /* Side Panel: Ward List */
+    .side-panel {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ward-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      list-style: none;
+    }
+    .ward-btn {
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+    .ward-btn:hover {
+      background: rgba(45, 212, 191, 0.08);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+    .ward-btn-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .ward-name { font-weight: 700; font-size: 0.98rem; }
+    .ward-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+    .tag-live {
+      background: rgba(45, 212, 191, 0.16);
+      color: #5eead4;
+      border: 1px solid rgba(45, 212, 191, 0.35);
+    }
+    .tag-demo {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
+
+    .risk-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .risk-low { background: var(--low-bg); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .risk-med { background: var(--med-bg); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); }
+    .risk-high { background: var(--high-bg); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
+
+    /* Chart Panel */
+    .chart-panel {
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 300px;
+      margin-top: 12px;
+    }
+
+    /* How It Works Strip */
+    .how-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .how-card {
+      padding: 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .how-num {
+      width: 40px; height: 40px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      background: rgba(45, 212, 191, 0.14);
+      border: 1px solid var(--border-strong);
+      color: var(--accent);
+      display: grid; place-items: center;
+    }
+    .how-card h3 { font-size: 1rem; margin-bottom: 4px; }
+    .how-card p { font-size: 0.92rem; color: var(--muted); }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .workspace { grid-template-columns: 1fr; }
+      .map-shell { min-height: 400px; }
+    }
+    @media (max-width: 640px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .how-strip { grid-template-columns: 1fr; }
+      .topbar { padding: 12px 16px; }
+      .container { padding: 18px 14px 0; }
+      .map-shell { min-height: 360px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .live-dot.pulse { animation: none; }
+      .btn-link, .ward-btn { transition: none; }
+    }
   </style>
 </head>
 <body>
 
-  <header>
-    <div>
-      <h1>Dengue Early Warning System</h1>
-      <p>Mosquito buzz + medical shop sales. Alarm only when both rise.</p>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <i data-lucide="shield-alert" width="18" height="18"></i>
+      </div>
+      <span>Dengue Early Warning</span>
     </div>
-    <a class="nav-btn" href="shop.html">Medical Shop Entry →</a>
+    <div class="topbar-right">
+      <div class="live-pill" aria-live="polite">
+        <span class="live-dot pulse" id="liveDot" aria-hidden="true"></span>
+        <span>Updated: <strong id="val-time" style="color:var(--text);">--</strong></span>
+      </div>
+      <a class="btn-link" href="shop.html">
+        <i data-lucide="pill" width="18" height="18" aria-hidden="true"></i>
+        <span>Medical Shop Entry</span>
+      </a>
+    </div>
   </header>
 
-  <div class="container">
-    <!-- Live ThingSpeak Cards -->
-    <div class="cards">
-      <div class="card">
-        <div class="label">Buzz Count (Live)</div>
-        <div class="value" id="val-buzz">--</div>
-      </div>
-      <div class="card">
-        <div class="label">Temperature (°C)</div>
-        <div class="value" id="val-temp">--</div>
-      </div>
-      <div class="card">
-        <div class="label">Humidity (%)</div>
-        <div class="value" id="val-hum">--</div>
-      </div>
-      <div class="card">
-        <div class="label">Rain (%)</div>
-        <div class="value" id="val-rain">--</div>
-      </div>
-      <div class="card">
-        <div class="label">Medicine Sales</div>
-        <div class="value" id="val-med">--</div>
-      </div>
-      <div class="card">
-        <div class="label">Last Updated</div>
-        <div class="value" id="val-time" style="font-size: 1rem;">--</div>
-      </div>
-    </div>
+  <main class="container">
+    <!-- Hero Headline -->
+    <section class="hero-head">
+      <h1>Dengue Early Warning System</h1>
+      <p>Mosquito buzz + medical shop sales. The alarm rings only when both rise.</p>
+      <p class="sr-only" id="srSummary" aria-live="polite">Loading ward risk summary.</p>
+    </section>
 
-    <!-- Map Panel -->
-    <div class="panel">
-      <h2>Chennai Ward Risk Map</h2>
-      <div id="map"></div>
-      <div class="legend">
-        <span><span class="dot green"></span><strong>GREEN:</strong> Normal (both signals normal)</span>
-        <span><span class="dot yellow"></span><strong>YELLOW:</strong> Watch (one signal high)</span>
-        <span><span class="dot red"></span><strong>RED:</strong> High Risk (both buzz & sales > 1.5x normal)</span>
+    <!-- 5 Stat Cards -->
+    <section class="stats-grid" aria-label="Live sensor and sales readings">
+      <article class="glass stat-card">
+        <div class="stat-top">
+          <span>Buzz Count</span>
+          <span class="stat-icon" aria-hidden="true"><i data-lucide="radio" width="17" height="17"></i></span>
+        </div>
+        <div class="stat-value" id="val-buzz">--</div>
+      </article>
+
+      <article class="glass stat-card">
+        <div class="stat-top">
+          <span>Temperature</span>
+          <span class="stat-icon" aria-hidden="true"><i data-lucide="thermometer" width="17" height="17"></i></span>
+        </div>
+        <div class="stat-value"><span id="val-temp">--</span><span class="stat-unit">°C</span></div>
+      </article>
+
+      <article class="glass stat-card">
+        <div class="stat-top">
+          <span>Humidity</span>
+          <span class="stat-icon" aria-hidden="true"><i data-lucide="droplets" width="17" height="17"></i></span>
+        </div>
+        <div class="stat-value"><span id="val-hum">--</span><span class="stat-unit">%</span></div>
+      </article>
+
+      <article class="glass stat-card">
+        <div class="stat-top">
+          <span>Rain</span>
+          <span class="stat-icon" aria-hidden="true"><i data-lucide="cloud-rain" width="17" height="17"></i></span>
+        </div>
+        <div class="stat-value"><span id="val-rain">--</span><span class="stat-unit">%</span></div>
+      </article>
+
+      <article class="glass stat-card">
+        <div class="stat-top">
+          <span>Medicine Sales</span>
+          <span class="stat-icon" aria-hidden="true"><i data-lucide="pill" width="17" height="17"></i></span>
+        </div>
+        <div class="stat-value" id="val-med">--</div>
+      </article>
+    </section>
+
+    <!-- 3D Map + Side Panel -->
+    <section class="workspace" aria-label="3D Chennai risk map and ward list">
+      <div class="map-shell">
+        <div id="map" role="img" aria-label="3D map of 6 Chennai wards showing dengue risk columns"></div>
+
+        <!-- Hover / Click Glass Detail Card -->
+        <div class="map-detail-card" id="detailCard" role="dialog" aria-label="Ward details">
+          <div class="detail-header">
+            <div>
+              <div class="detail-title" id="dName">--</div>
+              <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;" id="dBadges"></div>
+            </div>
+            <button type="button" class="close-btn" id="closeDetailBtn" aria-label="Close ward details">
+              <i data-lucide="x" width="16" height="16" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="detail-grid">
+            <div class="detail-kv"><span>Buzz Count</span><strong id="dBuzz">--</strong></div>
+            <div class="detail-kv"><span>Medicine Sales</span><strong id="dMed">--</strong></div>
+            <div class="detail-kv"><span>Temperature</span><strong id="dTemp">--</strong></div>
+            <div class="detail-kv"><span>Humidity</span><strong id="dHum">--</strong></div>
+            <div class="detail-kv" style="grid-column: span 2;"><span>Rain</span><strong id="dRain">--</strong></div>
+          </div>
+          <div class="detail-action" id="dAction">--</div>
+        </div>
+
+        <!-- Fallback if WebGL / Map fails -->
+        <div class="map-fallback" id="mapFallback">
+          <div>
+            <p style="color:var(--text); font-weight:700; margin-bottom:6px;">3D map could not load on this browser.</p>
+            <p>You can still view all 6 wards, live sensor cards, and the trend chart right here.</p>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="map-overlay-legend" aria-label="Risk legend">
+          <span class="legend-item"><span class="swatch" style="background:var(--low);"></span>Low (Both normal)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--med);"></span>Medium (One high)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--high);"></span>High (Both > 1.5x)</span>
+        </div>
       </div>
-      <div class="status-note" id="api-status">Loading live data from ThingSpeak...</div>
-    </div>
 
-    <!-- Chart Panel -->
-    <div class="panel">
-      <h2>Last 50 Readings: Buzz Count vs. Medicine Sales</h2>
-      <canvas id="trendChart"></canvas>
-    </div>
-  </div>
+      <!-- Sorted Ward List -->
+      <aside class="glass side-panel">
+        <div class="panel-title">
+          <span>Chennai Wards</span>
+          <span style="font-size:0.85rem; color:var(--muted); font-weight:500;">Sorted by risk</span>
+        </div>
+        <ul class="ward-list" id="wardList"></ul>
+        <p style="font-size:0.85rem; color:var(--muted); margin-top:auto;" id="apiStatus">
+          Connecting to ThingSpeak channel 3627947...
+        </p>
+      </aside>
+    </section>
 
-  <!-- Leaflet & Chart.js CDNs -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Chart.js Panel -->
+    <section class="glass chart-panel" aria-label="Historical trend chart">
+      <div class="panel-title">
+        <span>Last 50 Readings: Buzz Count vs. Medicine Sales</span>
+        <span class="tag tag-live">Live Feed</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="trendChart" aria-label="Line chart comparing buzz count and medicine sales"></canvas>
+      </div>
+    </section>
+
+    <!-- How It Works Strip -->
+    <section class="how-strip" aria-label="How the early warning system works">
+      <article class="glass how-card">
+        <div class="how-num" aria-hidden="true"><i data-lucide="mic" width="20" height="20"></i></div>
+        <div>
+          <h3>1. Box listens for mosquito buzz</h3>
+          <p>ESP32 sensor counts mosquito wingbeat patterns along with temperature, humidity, and rain.</p>
+        </div>
+      </article>
+      <article class="glass how-card">
+        <div class="how-num" aria-hidden="true"><i data-lucide="store" width="20" height="20"></i></div>
+        <div>
+          <h3>2. Shops share fever-medicine counts</h3>
+          <p>Local medical shops submit daily fever medicine sales (like Dolo 650) with one quick form.</p>
+        </div>
+      </article>
+      <article class="glass how-card">
+        <div class="how-num" aria-hidden="true"><i data-lucide="bell-ring" width="20" height="20"></i></div>
+        <div>
+          <h3>3. Alarm when both rise</h3>
+          <p>False alarms drop because High Risk triggers only when both buzz and sales exceed 1.5x baseline.</p>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Libraries from CDN -->
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/deck.gl@9.0.38/dist.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 
   <script>
     const THINGSPEAK_URL = "https://api.thingspeak.com/channels/3627947/feeds.json?api_key=9DRF3POA69CZVLT8&results=50";
+    const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    // Ward data: Ward 1 is updated live from ThingSpeak. Wards 2-6 use realistic sample data.
+    if (prefersReducedMotion) {
+      document.getElementById("liveDot").classList.remove("pulse");
+    }
+
     const wards = [
       {
-        id: 1,
-        name: "Ward 1 - Koyambedu (LIVE)",
-        lat: 13.0694,
-        lng: 80.1948,
-        baseBuzz: 20,
-        baseMed: 15,
-        buzz: null,
-        med: null,
-        temp: null,
-        hum: null,
-        rain: null,
+        id: 1, name: "Ward 1 - Koyambedu",
+        lat: 13.0694, lng: 80.1948,
+        baseBuzz: 20, baseMed: 15,
+        buzz: null, med: null, temp: null, hum: null, rain: null,
         isLive: true
       },
       {
-        id: 2,
-        name: "Ward 2 - Anna Nagar",
-        lat: 13.0850,
-        lng: 80.2101,
-        baseBuzz: 18,
-        baseMed: 14,
-        buzz: 32,   // > 1.5x (high)
-        med: 26,    // > 1.5x (high) -> RED
-        temp: 31.2,
-        hum: 76,
-        rain: 20,
+        id: 2, name: "Ward 2 - Anna Nagar",
+        lat: 13.0850, lng: 80.2101,
+        baseBuzz: 18, baseMed: 14,
+        buzz: 32, med: 26, temp: 31.2, hum: 76, rain: 20,
         isLive: false
       },
       {
-        id: 3,
-        name: "Ward 3 - T. Nagar",
-        lat: 13.0418,
-        lng: 80.2341,
-        baseBuzz: 22,
-        baseMed: 18,
-        buzz: 38,   // > 1.5x (high)
-        med: 20,    // normal -> YELLOW
-        temp: 32.0,
-        hum: 70,
-        rain: 10,
+        id: 3, name: "Ward 3 - T. Nagar",
+        lat: 13.0418, lng: 80.2341,
+        baseBuzz: 22, baseMed: 18,
+        buzz: 38, med: 20, temp: 32.0, hum: 70, rain: 10,
         isLive: false
       },
       {
-        id: 4,
-        name: "Ward 4 - Adyar",
-        lat: 13.0012,
-        lng: 80.2565,
-        baseBuzz: 15,
-        baseMed: 12,
-        buzz: 14,   // normal
-        med: 11,    // normal -> GREEN
-        temp: 30.5,
-        hum: 74,
-        rain: 5,
+        id: 4, name: "Ward 4 - Adyar",
+        lat: 13.0012, lng: 80.2565,
+        baseBuzz: 15, baseMed: 12,
+        buzz: 14, med: 11, temp: 30.5, hum: 74, rain: 5,
         isLive: false
       },
       {
-        id: 5,
-        name: "Ward 5 - Velachery",
-        lat: 12.9815,
-        lng: 80.2180,
-        baseBuzz: 25,
-        baseMed: 20,
-        buzz: 28,   // normal
-        med: 35,    // > 1.5x (high) -> YELLOW
-        temp: 31.8,
-        hum: 82,
-        rain: 45,
+        id: 5, name: "Ward 5 - Velachery",
+        lat: 12.9815, lng: 80.2180,
+        baseBuzz: 25, baseMed: 20,
+        buzz: 28, med: 35, temp: 31.8, hum: 82, rain: 45,
         isLive: false
       },
       {
-        id: 6,
-        name: "Ward 6 - Mylapore",
-        lat: 13.0339,
-        lng: 80.2619,
-        baseBuzz: 16,
-        baseMed: 15,
-        buzz: 17,   // normal
-        med: 14,    // normal -> GREEN
-        temp: 30.8,
-        hum: 72,
-        rain: 0,
+        id: 6, name: "Ward 6 - Mylapore",
+        lat: 13.0339, lng: 80.2619,
+        baseBuzz: 16, baseMed: 15,
+        buzz: 17, med: 14, temp: 30.8, hum: 72, rain: 0,
         isLive: false
       }
     ];
@@ -244,68 +699,269 @@
       return (val === null || val === undefined || val === "" || Number.isNaN(Number(val))) ? "--" : val;
     }
 
-    function getRiskInfo(ward) {
+    function getRisk(ward) {
       const b = Number(ward.buzz);
       const m = Number(ward.med);
       const buzzValid = ward.buzz !== null && ward.buzz !== "" && !Number.isNaN(b);
-      const medValid = ward.med !== null && ward.med !== "" && !Number.isNaN(m);
+      const medValid  = ward.med !== null && ward.med !== "" && !Number.isNaN(m);
 
       const buzzHigh = buzzValid && b > ward.baseBuzz * 1.5;
-      const medHigh = medValid && m > ward.baseMed * 1.5;
+      const medHigh  = medValid && m > ward.baseMed * 1.5;
 
       if (buzzHigh && medHigh) {
-        return { level: "RED", color: "#e74c3c", action: "Send fogging team. Alert residents." };
-      } else if (buzzHigh || medHigh) {
-        return { level: "YELLOW", color: "#f1c40f", action: "Monitor closely and inspect standing water." };
-      } else {
-        return { level: "GREEN", color: "#2ecc71", action: "Normal. Keep regular sanitation." };
+        return {
+          rank: 3, level: "High", css: "risk-high", icon: "alert-triangle",
+          rgb: [239, 68, 68],
+          action: "Send fogging team and alert local residents."
+        };
+      }
+      if (buzzHigh || medHigh) {
+        return {
+          rank: 2, level: "Medium", css: "risk-med", icon: "eye",
+          rgb: [245, 158, 11],
+          action: "Monitor closely and inspect standing water."
+        };
+      }
+      return {
+        rank: 1, level: "Low", css: "risk-low", icon: "check-circle-2",
+        rgb: [34, 197, 94],
+        action: "Normal conditions. Maintain routine sanitation."
+      };
+    }
+
+    // Smooth Count-Up Animation
+    const lastDisplayed = {};
+    function setStatValue(id, rawVal) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (rawVal === null || rawVal === undefined || rawVal === "" || Number.isNaN(Number(rawVal))) {
+        el.textContent = "--";
+        lastDisplayed[id] = null;
+        return;
+      }
+      const target = Number(rawVal);
+      const isDecimal = !Number.isInteger(target);
+      const prev = typeof lastDisplayed[id] === "number" ? lastDisplayed[id] : 0;
+
+      if (prefersReducedMotion || prev === target) {
+        el.textContent = isDecimal ? target.toFixed(1) : Math.round(target);
+        lastDisplayed[id] = target;
+        return;
+      }
+
+      const startTime = performance.now();
+      const duration = 600;
+      function tick(now) {
+        const p = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        const current = prev + (target - prev) * eased;
+        el.textContent = isDecimal ? current.toFixed(1) : Math.round(current);
+        if (p < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          lastDisplayed[id] = target;
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // Detail Card
+    const detailCard = document.getElementById("detailCard");
+    document.getElementById("closeDetailBtn").addEventListener("click", () => {
+      detailCard.classList.remove("show");
+    });
+
+    function showWardDetail(ward) {
+      const r = getRisk(ward);
+      document.getElementById("dName").textContent = ward.name;
+      document.getElementById("dBadges").innerHTML = `
+        <span class="risk-badge ${r.css}"><i data-lucide="${r.icon}" width="13" height="13" aria-hidden="true"></i>${r.level}</span>
+        <span class="tag ${ward.isLive ? "tag-live" : "tag-demo"}">${ward.isLive ? "Live" : "Demo data"}</span>
+      `;
+      document.getElementById("dBuzz").textContent = fmt(ward.buzz) + " (base " + ward.baseBuzz + ")";
+      document.getElementById("dMed").textContent = fmt(ward.med) + " (base " + ward.baseMed + ")";
+      document.getElementById("dTemp").textContent = fmt(ward.temp) + (ward.temp !== null ? " °C" : "");
+      document.getElementById("dHum").textContent = fmt(ward.hum) + (ward.hum !== null ? " %" : "");
+      document.getElementById("dRain").textContent = fmt(ward.rain) + (ward.rain !== null ? " %" : "");
+      document.getElementById("dAction").innerHTML = `<strong>Action:</strong> ${r.action}`;
+      detailCard.classList.add("show");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Ward List (sorted High -> Medium -> Low)
+    function renderWardList() {
+      const listEl = document.getElementById("wardList");
+      const sorted = [...wards].sort((a, b) => getRisk(b).rank - getRisk(a).rank);
+
+      let highCount = 0, medCount = 0, lowCount = 0;
+      sorted.forEach(w => {
+        const lvl = getRisk(w).level;
+        if (lvl === "High") highCount++;
+        else if (lvl === "Medium") medCount++;
+        else lowCount++;
+      });
+      document.getElementById("srSummary").textContent =
+        `${highCount} ward at high risk, ${medCount} at medium risk, ${lowCount} at low risk.`;
+
+      listEl.innerHTML = sorted.map(w => {
+        const r = getRisk(w);
+        return `
+          <li>
+            <button type="button" class="ward-btn" data-id="${w.id}">
+              <div class="ward-btn-top">
+                <span class="ward-name">${w.name}</span>
+                <span class="risk-badge ${r.css}">
+                  <i data-lucide="${r.icon}" width="13" height="13" aria-hidden="true"></i>${r.level}
+                </span>
+              </div>
+              <div class="ward-meta">
+                <span>Buzz: <strong>${fmt(w.buzz)}</strong> · Sales: <strong>${fmt(w.med)}</strong></span>
+                <span class="tag ${w.isLive ? "tag-live" : "tag-demo"}">${w.isLive ? "Live" : "Demo data"}</span>
+              </div>
+            </button>
+          </li>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll(".ward-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const ward = wards.find(w => w.id === Number(btn.dataset.id));
+          if (!ward) return;
+          showWardDetail(ward);
+          if (mapInstance) {
+            mapInstance.flyTo({
+              center: [ward.lng, ward.lat],
+              zoom: 13.2,
+              pitch: 55,
+              bearing: -12,
+              duration: prefersReducedMotion ? 0 : 1200
+            });
+          }
+        });
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // 3D Map + deck.gl ColumnLayer & Pulse Ring
+    let mapInstance = null;
+    let deckOverlay = null;
+    let pulsePhase = 0;
+
+    function init3DMap() {
+      const fallback = document.getElementById("mapFallback");
+      try {
+        if (!window.maplibregl || !window.deck) throw new Error("3D libraries missing");
+
+        mapInstance = new maplibregl.Map({
+          container: "map",
+          style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+          center: [80.225, 13.040],
+          zoom: prefersReducedMotion ? 11.7 : 9.8,
+          pitch: prefersReducedMotion ? 50 : 20,
+          bearing: prefersReducedMotion ? -14 : 0,
+          antialias: true
+        });
+
+        mapInstance.addControl(new maplibregl.NavigationControl(), "top-right");
+
+        deckOverlay = new deck.MapboxOverlay({
+          interleaved: false,
+          layers: buildDeckLayers()
+        });
+        mapInstance.addControl(deckOverlay);
+
+        mapInstance.on("load", () => {
+          if (!prefersReducedMotion) {
+            mapInstance.flyTo({
+              center: [80.225, 13.040],
+              zoom: 11.7,
+              pitch: 50,
+              bearing: -14,
+              duration: 2000
+            });
+          }
+          startPulseLoop();
+        });
+
+        mapInstance.on("error", () => {
+          fallback.style.display = "flex";
+        });
+      } catch (err) {
+        fallback.style.display = "flex";
       }
     }
 
-    // Initialize Map centered on Chennai
-    const map = L.map("map").setView([13.045, 80.225], 12);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "© OpenStreetMap contributors"
-    }).addTo(map);
+    function buildDeckLayers() {
+      const highWards = wards.filter(w => getRisk(w).level === "High");
 
-    const wardLayers = {};
+      const pulseLayer = new deck.ScatterplotLayer({
+        id: "red-pulse-rings",
+        data: highWards,
+        pickable: false,
+        stroked: true,
+        filled: false,
+        getPosition: d => [d.lng, d.lat],
+        getRadius: 700 + pulsePhase * 950,
+        getLineColor: [239, 68, 68, Math.round((1 - pulsePhase) * 200)],
+        getLineWidth: 3,
+        lineWidthMinPixels: 2
+      });
 
-    function renderWards() {
-      wards.forEach((ward) => {
-        const risk = getRiskInfo(ward);
-        const popupHtml = `
-          <div style="min-width:190px; font-size:13px; line-height:1.5;">
-            <strong>${ward.name}</strong><br/>
-            Buzz count: <b>${fmt(ward.buzz)}</b> (normal: ${ward.baseBuzz})<br/>
-            Medicine sales: <b>${fmt(ward.med)}</b> (normal: ${ward.baseMed})<br/>
-            Temperature: <b>${fmt(ward.temp)} °C</b><br/>
-            Humidity: <b>${fmt(ward.hum)} %</b><br/>
-            Rain: <b>${fmt(ward.rain)} %</b><br/>
-            Risk level: <b style="color:${risk.color};">${risk.level}</b><br/>
-            Action: <em>${risk.action}</em>
-          </div>
-        `;
-
-        if (wardLayers[ward.id]) {
-          wardLayers[ward.id].setStyle({ color: risk.color, fillColor: risk.color });
-          wardLayers[ward.id].setPopupContent(popupHtml);
-        } else {
-          const circle = L.circle([ward.lat, ward.lng], {
-            color: risk.color,
-            fillColor: risk.color,
-            fillOpacity: 0.45,
-            radius: 1200,
-            weight: 2
-          }).addTo(map);
-          circle.bindPopup(popupHtml);
-          wardLayers[ward.id] = circle;
+      const columnLayer = new deck.ColumnLayer({
+        id: "ward-columns",
+        data: wards,
+        diskResolution: 24,
+        radius: 520,
+        extruded: true,
+        pickable: true,
+        elevationScale: 75,
+        getPosition: d => [d.lng, d.lat],
+        getElevation: d => {
+          const val = Number(d.buzz);
+          return (!Number.isNaN(val) && val > 0) ? val : 6;
+        },
+        getFillColor: d => [...getRisk(d).rgb, 225],
+        getLineColor: [255, 255, 255, 110],
+        lineWidthMinPixels: 1,
+        onHover: info => {
+          if (info && info.object) showWardDetail(info.object);
+        },
+        onClick: info => {
+          if (info && info.object) showWardDetail(info.object);
         }
       });
+
+      return [pulseLayer, columnLayer];
     }
 
-    // Initialize Chart.js
-    const ctx = document.getElementById("trendChart").getContext("2d");
-    const trendChart = new Chart(ctx, {
+    function refreshDeck() {
+      if (deckOverlay) {
+        deckOverlay.setProps({ layers: buildDeckLayers() });
+      }
+    }
+
+    function startPulseLoop() {
+      if (prefersReducedMotion) return;
+      function frame(now) {
+        pulsePhase = (now % 2400) / 2400;
+        refreshDeck();
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    // Dark Chart.js Line Chart with Soft Gradient Fill
+    const chartCtx = document.getElementById("trendChart").getContext("2d");
+    const buzzGrad = chartCtx.createLinearGradient(0, 0, 0, 280);
+    buzzGrad.addColorStop(0, "rgba(45, 212, 191, 0.32)");
+    buzzGrad.addColorStop(1, "rgba(45, 212, 191, 0.0)");
+
+    const medGrad = chartCtx.createLinearGradient(0, 0, 0, 280);
+    medGrad.addColorStop(0, "rgba(239, 68, 68, 0.28)");
+    medGrad.addColorStop(1, "rgba(239, 68, 68, 0.0)");
+
+    const trendChart = new Chart(chartCtx, {
       type: "line",
       data: {
         labels: [],
@@ -313,17 +969,23 @@
           {
             label: "Buzz Count (Field 1)",
             data: [],
-            borderColor: "#1b2a4a",
-            backgroundColor: "rgba(27,42,74,0.1)",
-            tension: 0.25,
+            borderColor: "#2dd4bf",
+            backgroundColor: buzzGrad,
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.38,
+            pointRadius: 2,
             spanGaps: true
           },
           {
             label: "Medicine Sales (Field 5)",
             data: [],
-            borderColor: "#e74c3c",
-            backgroundColor: "rgba(231,76,60,0.1)",
-            tension: 0.25,
+            borderColor: "#ef4444",
+            backgroundColor: medGrad,
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.38,
+            pointRadius: 2,
             spanGaps: true
           }
         ]
@@ -331,22 +993,34 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        scales: { y: { beginAtZero: true } }
+        animation: prefersReducedMotion ? false : { duration: 500 },
+        plugins: {
+          legend: { labels: { color: "#e2e8f0", font: { size: 13 } } }
+        },
+        scales: {
+          x: {
+            ticks: { color: "#94a3b8", maxTicksLimit: 8 },
+            grid: { color: "rgba(148, 163, 184, 0.1)" }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: "#94a3b8" },
+            grid: { color: "rgba(148, 163, 184, 0.1)" }
+          }
+        }
       }
     });
 
-    function latestNonEmpty(feeds, fieldName) {
+    function latestNonEmpty(feeds, field) {
       for (let i = feeds.length - 1; i >= 0; i--) {
-        const v = feeds[i][fieldName];
-        if (v !== null && v !== undefined && v !== "") {
-          return v;
-        }
+        const v = feeds[i][field];
+        if (v !== null && v !== undefined && v !== "") return v;
       }
       return null;
     }
 
     async function fetchLiveData() {
-      const statusEl = document.getElementById("api-status");
+      const statusEl = document.getElementById("apiStatus");
       try {
         const res = await fetch(THINGSPEAK_URL, { cache: "no-store" });
         if (!res.ok) throw new Error("HTTP " + res.status);
@@ -359,41 +1033,47 @@
         const rain = latestNonEmpty(feeds, "field4");
         const med  = latestNonEmpty(feeds, "field5");
 
-        const lastTime = feeds.length > 0 ? new Date(feeds[feeds.length - 1].created_at).toLocaleTimeString() : "--";
+        const lastTime = feeds.length > 0
+          ? new Date(feeds[feeds.length - 1].created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+          : "--";
 
-        // Update top cards
-        document.getElementById("val-buzz").textContent = fmt(buzz);
-        document.getElementById("val-temp").textContent = fmt(temp);
-        document.getElementById("val-hum").textContent  = fmt(hum);
-        document.getElementById("val-rain").textContent = fmt(rain);
-        document.getElementById("val-med").textContent  = fmt(med);
+        setStatValue("val-buzz", buzz);
+        setStatValue("val-temp", temp);
+        setStatValue("val-hum", hum);
+        setStatValue("val-rain", rain);
+        setStatValue("val-med", med);
         document.getElementById("val-time").textContent = lastTime;
 
-        // Update Ward 1 (LIVE)
         wards[0].buzz = buzz;
         wards[0].temp = temp;
         wards[0].hum  = hum;
         wards[0].rain = rain;
         wards[0].med  = med;
-        renderWards();
 
-        // Update Chart
-        trendChart.data.labels = feeds.map((f) => new Date(f.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
-        trendChart.data.datasets[0].data = feeds.map((f) => f.field1 ? Number(f.field1) : null);
-        trendChart.data.datasets[1].data = feeds.map((f) => f.field5 ? Number(f.field5) : null);
+        renderWardList();
+        refreshDeck();
+
+        trendChart.data.labels = feeds.map(f =>
+          new Date(f.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        );
+        trendChart.data.datasets[0].data = feeds.map(f => f.field1 ? Number(f.field1) : null);
+        trendChart.data.datasets[1].data = feeds.map(f => f.field5 ? Number(f.field5) : null);
         trendChart.update();
 
-        statusEl.textContent = "Live data refreshed (" + feeds.length + " readings loaded). Auto-refreshes every 20 seconds.";
+        statusEl.textContent = `Live: ${feeds.length} readings loaded. Auto-refreshes every 20s.`;
       } catch (err) {
-        statusEl.textContent = "Could not load live ThingSpeak data right now (" + err.message + "). Showing sample wards.";
-        renderWards();
+        statusEl.textContent = `Could not reach ThingSpeak (${err.message}). Showing Demo data wards.`;
+        renderWardList();
+        refreshDeck();
       }
     }
 
-    // Initial render & fetch, then refresh every 20s
-    renderWards();
+    // Boot
+    renderWardList();
+    init3DMap();
     fetchLiveData();
     setInterval(fetchLiveData, 20000);
+    if (window.lucide) lucide.createIcons();
   </script>
 </body>
 </html>

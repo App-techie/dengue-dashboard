@@ -3,148 +3,256 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Medical Shop Entry - Dengue Early Warning</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
-    body { background: #f4f6f9; color: #222; padding-bottom: 40px; }
+  <title>Medical Shop Entry - Dengue Early Warning System</title>
 
-    header {
-      background: #1b2a4a;
-      color: #fff;
-      padding: 18px 20px;
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-deep: #060b16;
+      --glass: rgba(14, 24, 44, 0.78);
+      --border: rgba(148, 163, 184, 0.2);
+      --border-strong: rgba(45, 212, 191, 0.4);
+      --text: #f1f5f9;
+      --muted: #b0bfd1;
+      --accent: #2dd4bf;
+      --low: #22c55e;
+      --med: #f59e0b;
+      --high: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; }
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 80% 0%, #0f1f3a 0%, var(--bg-deep) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    .topbar {
+      background: rgba(6, 11, 22, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
       align-items: center;
       gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
     }
-    header h1 { font-size: 1.4rem; }
-    .nav-btn {
-      background: #2ecc71;
-      color: #fff;
+    .brand-icon {
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      background: rgba(45, 212, 191, 0.14);
+      border: 1px solid var(--border-strong);
+      display: grid; place-items: center;
+      color: var(--accent);
+    }
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
       text-decoration: none;
-      padding: 10px 16px;
-      border-radius: 6px;
-      font-weight: bold;
-      font-size: 0.9rem;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
     }
-    .nav-btn:hover { background: #27ae60; }
+    .btn-back:hover { border-color: var(--accent); color: var(--accent); }
 
-    .container { max-width: 560px; margin: 24px auto; padding: 0 15px; }
-
-    .panel {
-      background: #fff;
-      padding: 20px;
-      border-radius: 8px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-      margin-bottom: 20px;
+    .container {
+      max-width: 600px;
+      margin: 32px auto 0;
+      padding: 0 18px;
     }
-    .panel h2 { font-size: 1.15rem; margin-bottom: 12px; color: #1b2a4a; }
+    .intro { margin-bottom: 20px; }
+    .intro h1 { font-size: clamp(1.7rem, 3vw, 2.2rem); font-weight: 800; letter-spacing: -0.02em; }
+    .intro p { color: var(--muted); margin-top: 6px; font-size: 1rem; }
 
-    label { display: block; font-weight: bold; font-size: 0.9rem; margin: 12px 0 5px; }
+    .card {
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin: 14px 0 6px;
+      color: var(--text);
+    }
     input, select {
       width: 100%;
-      padding: 10px;
-      border: 1px solid #ccc;
-      border-radius: 6px;
-      font-size: 0.95rem;
-    }
-    button {
-      margin-top: 16px;
-      width: 100%;
-      background: #1b2a4a;
-      color: #fff;
-      border: none;
-      padding: 12px;
-      border-radius: 6px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(6, 11, 22, 0.72);
+      color: var(--text);
       font-size: 1rem;
-      font-weight: bold;
+      font-family: inherit;
+    }
+    input::placeholder { color: #7e8fa6; }
+
+    .btn-primary {
+      margin-top: 20px;
+      width: 100%;
+      background: var(--accent);
+      color: #04201e;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-primary:hover { background: #5eead4; }
+
+    .btn-secondary {
+      margin-top: 14px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
       cursor: pointer;
     }
-    button:hover { background: #293e6b; }
-    button.secondary { background: #555; padding: 9px; font-size: 0.9rem; }
+    .btn-secondary:hover { border-color: var(--accent); }
 
-    .msg {
-      margin-top: 14px;
-      padding: 12px;
-      border-radius: 6px;
-      font-size: 0.9rem;
+    .alert {
+      margin-top: 16px;
+      padding: 13px 14px;
+      border-radius: 10px;
+      font-size: 0.95rem;
       display: none;
+      align-items: flex-start;
+      gap: 10px;
     }
-    .msg.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
-    .msg.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
-    .msg.tip { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; margin-top: 8px; }
-    .hint { font-size: 0.8rem; color: #666; margin-top: 6px; }
+    .alert.show { display: flex; }
+    .alert-success { background: rgba(34, 197, 94, 0.16); color: #bbf7d0; border: 1px solid rgba(34, 197, 94, 0.45); }
+    .alert-error { background: rgba(239, 68, 68, 0.18); color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .alert-tip { background: rgba(245, 158, 11, 0.16); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.45); margin-top: 10px; }
+
+    .hint { font-size: 0.88rem; color: var(--muted); margin-top: 10px; }
   </style>
 </head>
 <body>
 
-  <header>
-    <div>
-      <h1>Medical Shop Sales Entry</h1>
-      <p style="font-size:0.85rem; color:#cfd8e3;">Report daily fever medicine sales to update the ward risk map.</p>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <i data-lucide="pill" width="18" height="18"></i>
+      </div>
+      <span>Dengue Early Warning</span>
     </div>
-    <a class="nav-btn" href="index.html">← Back to Dashboard</a>
+    <a class="btn-back" href="index.html">
+      <i data-lucide="arrow-left" width="16" height="16" aria-hidden="true"></i>
+      <span>Back to 3D Dashboard</span>
+    </a>
   </header>
 
-  <div class="container">
-    <!-- Submission Form -->
-    <div class="panel">
-      <h2>Daily Fever Medicine Report</h2>
+  <main class="container">
+    <div class="intro">
+      <h1>Medical Shop Sales Entry</h1>
+      <p>Share daily fever medicine counts to help detect rising outbreaks early.</p>
+    </div>
+
+    <section class="card" aria-label="Daily fever medicine sales form">
+      <h2>
+        <i data-lucide="clipboard-plus" width="20" height="20" style="color:var(--accent);" aria-hidden="true"></i>
+        <span>Report Today's Sales</span>
+      </h2>
+
       <form id="shopForm">
-        <label for="shopName">Shop Name</label>
+        <label for="shopName">Shop name</label>
         <input type="text" id="shopName" placeholder="e.g. Sri Murugan Medicals" required />
 
         <label for="ward">Ward</label>
         <select id="ward" required>
-          <option value="Ward 1">Ward 1 - Koyambedu</option>
-          <option value="Ward 2">Ward 2 - Anna Nagar</option>
-          <option value="Ward 3">Ward 3 - T. Nagar</option>
-          <option value="Ward 4">Ward 4 - Adyar</option>
-          <option value="Ward 5">Ward 5 - Velachery</option>
-          <option value="Ward 6">Ward 6 - Mylapore</option>
+          <option value="Ward 1 - Koyambedu">Ward 1 - Koyambedu (Live)</option>
+          <option value="Ward 2 - Anna Nagar">Ward 2 - Anna Nagar</option>
+          <option value="Ward 3 - T. Nagar">Ward 3 - T. Nagar</option>
+          <option value="Ward 4 - Adyar">Ward 4 - Adyar</option>
+          <option value="Ward 5 - Velachery">Ward 5 - Velachery</option>
+          <option value="Ward 6 - Mylapore">Ward 6 - Mylapore</option>
         </select>
 
-        <label for="medCount">Number of fever medicines sold today (e.g. Dolo 650)</label>
+        <label for="medCount">Fever medicines sold today</label>
         <input type="number" id="medCount" min="0" placeholder="e.g. 25" required />
 
-        <button type="submit">Submit to Dashboard</button>
+        <button type="submit" class="btn-primary">
+          <i data-lucide="send" width="18" height="18" aria-hidden="true"></i>
+          <span>Submit to ThingSpeak</span>
+        </button>
       </form>
 
-      <div id="statusMsg" class="msg"></div>
-      <div id="tipMsg" class="msg tip"></div>
-      <p class="hint">Note: ThingSpeak free plan allows 1 update every 15 seconds.</p>
-    </div>
+      <div id="statusMsg" class="alert" role="status" aria-live="polite"></div>
+      <div id="tipMsg" class="alert alert-tip" role="note"></div>
+      <p class="hint">ThingSpeak free plan accepts one update every 15 seconds.</p>
+    </section>
 
-    <!-- Settings Box for Write API Key -->
-    <div class="panel">
-      <h2>Settings (Save Write API Key)</h2>
-      <p class="hint" style="margin-top:0;">For security, the Write API Key is not stored in the public code. Enter it once here and it will be saved in your browser.</p>
+    <section class="card" aria-label="API Key Settings">
+      <h2>
+        <i data-lucide="key-round" width="20" height="20" style="color:var(--accent);" aria-hidden="true"></i>
+        <span>Settings (Write API Key)</span>
+      </h2>
+      <p class="hint" style="margin-top:0;">For security, the Write API Key is never stored in the public code. Enter it once and it stays saved only in this browser.</p>
+
       <label for="writeKey">ThingSpeak Write API Key</label>
-      <input type="password" id="writeKey" placeholder="Paste your Write API Key here" />
-      <button type="button" class="secondary" id="saveKeyBtn">Save Key in Browser</button>
-      <div id="keyMsg" class="msg"></div>
-    </div>
-  </div>
+      <input type="password" id="writeKey" placeholder="Paste your Write API Key here" autocomplete="off" />
 
+      <button type="button" class="btn-secondary" id="saveKeyBtn">Save Key in Browser</button>
+      <div id="keyMsg" class="alert" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script>
     const STORAGE_KEY = "dengue_ts_write_key";
 
     function loadSavedKey() {
-      try {
-        return localStorage.getItem(STORAGE_KEY) || "";
-      } catch (e) {
-        return "";
-      }
+      try { return localStorage.getItem(STORAGE_KEY) || ""; }
+      catch (e) { return ""; }
     }
-
     function saveKeyToStorage(key) {
-      try {
-        localStorage.setItem(STORAGE_KEY, key);
-        return true;
-      } catch (e) {
-        return false;
-      }
+      try { localStorage.setItem(STORAGE_KEY, key); return true; }
+      catch (e) { return false; }
     }
 
     const writeKeyInput = document.getElementById("writeKey");
@@ -152,44 +260,43 @@
     const statusMsg = document.getElementById("statusMsg");
     const tipMsg = document.getElementById("tipMsg");
 
-    // Load key if already saved
-    const existingKey = loadSavedKey();
-    if (existingKey) {
-      writeKeyInput.value = existingKey;
+    const saved = loadSavedKey();
+    if (saved) writeKeyInput.value = saved;
+
+    function showAlert(el, type, icon, text) {
+      el.className = "alert show alert-" + type;
+      el.innerHTML = `<i data-lucide="${icon}" width="18" height="18" style="flex-shrink:0; margin-top:2px;" aria-hidden="true"></i><span>${text}</span>`;
+      if (window.lucide) lucide.createIcons();
     }
 
     document.getElementById("saveKeyBtn").addEventListener("click", () => {
       const k = writeKeyInput.value.trim();
       if (!k) {
-        keyMsg.className = "msg error";
-        keyMsg.textContent = "Please enter a Write API Key first.";
-        keyMsg.style.display = "block";
+        showAlert(keyMsg, "error", "alert-circle", "Please enter a Write API Key first.");
         return;
       }
       const ok = saveKeyToStorage(k);
-      keyMsg.className = ok ? "msg success" : "msg error";
-      keyMsg.textContent = ok
-        ? "Write API Key saved in this browser!"
-        : "Could not save in localStorage (browser blocked storage). It will still work for this session.";
-      keyMsg.style.display = "block";
+      if (ok) {
+        showAlert(keyMsg, "success", "check-circle-2", "Write API Key saved in this browser.");
+      } else {
+        showAlert(keyMsg, "error", "alert-circle", "Could not save in browser storage. It will still work for this session.");
+      }
     });
 
     document.getElementById("shopForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      statusMsg.style.display = "none";
-      tipMsg.style.display = "none";
+      statusMsg.className = "alert";
+      tipMsg.className = "alert";
 
       const key = writeKeyInput.value.trim() || loadSavedKey();
       if (!key) {
-        statusMsg.className = "msg error";
-        statusMsg.textContent = "Please enter your ThingSpeak Write API Key in the Settings box below first.";
-        statusMsg.style.display = "block";
+        showAlert(statusMsg, "error", "alert-circle", "Please enter your ThingSpeak Write API Key in the Settings box below first.");
         return;
       }
 
-      const count = Number(document.getElementById("medCount").value);
-      const ward = document.getElementById("ward").value;
       const shopName = document.getElementById("shopName").value.trim();
+      const ward = document.getElementById("ward").value;
+      const count = Number(document.getElementById("medCount").value);
 
       const url = `https://api.thingspeak.com/update?api_key=${encodeURIComponent(key)}&field5=${encodeURIComponent(count)}`;
 
@@ -197,28 +304,37 @@
         const res = await fetch(url);
         const text = (await res.text()).trim();
 
-        // ThingSpeak returns "0" if rate-limited (less than 15s since last update) or invalid key
         if (!res.ok || text === "0") {
-          statusMsg.className = "msg error";
-          statusMsg.textContent = "Update was not accepted. ThingSpeak free plan allows 1 update every 15 seconds. Wait 15 seconds, check your Write API Key, and try again.";
-          statusMsg.style.display = "block";
+          showAlert(
+            statusMsg,
+            "error",
+            "alert-triangle",
+            "ThingSpeak did not accept the update. The free plan allows one update every 15 seconds. Wait 15 seconds, check your Write API Key, and try again."
+          );
           return;
         }
 
-        statusMsg.className = "msg success";
-        statusMsg.textContent = `Success! Sent ${count} fever medicines sold from ${shopName} (${ward}) to ThingSpeak (Entry #${text}).`;
-        statusMsg.style.display = "block";
+        showAlert(
+          statusMsg,
+          "success",
+          "check-circle-2",
+          `Sent ${count} fever medicines sold from ${shopName} (${ward}) to ThingSpeak (Entry #${text}).`
+        );
 
         if (count > 22) {
-          tipMsg.textContent = `Tip: Fever cases are rising in ${ward} - consider stocking more Dolo 650.`;
-          tipMsg.style.display = "block";
+          showAlert(
+            tipMsg,
+            "tip",
+            "trending-up",
+            "Fever cases are rising in your ward - consider stocking more Dolo 650."
+          );
         }
       } catch (err) {
-        statusMsg.className = "msg error";
-        statusMsg.textContent = "Could not reach ThingSpeak. Please check your internet connection and try again.";
-        statusMsg.style.display = "block";
+        showAlert(statusMsg, "error", "wifi-off", "Could not reach ThingSpeak. Please check your internet connection and try again.");
       }
     });
+
+    if (window.lucide) lucide.createIcons();
   </script>
 </body>
 </html>
