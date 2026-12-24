@@ -52,6 +52,17 @@ html{overflow:hidden !important}
 .sidebar{position:static !important;height:100% !important;margin:0 !important;border-radius:0 !important}
 .main{margin:0 !important;height:100% !important;overflow-y:auto !important;flex:1 !important}
 @media(max-width:800px){.layout{flex-direction:column !important}.sidebar{height:auto !important;width:100% !important}}
+/*ui2*/
+#alertCard{max-width:900px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.stat{padding:14px;border-radius:14px;border:1px solid var(--line);color:var(--muted);font-size:14px}
+.stat b{display:block;font-size:28px;color:var(--text)}
+.al{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:14px;padding:16px 18px;margin-top:12px;background:rgba(255,255,255,.03)}
+.alhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.pillx{color:var(--c);border:1px solid var(--c);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chips span{background:rgba(255,255,255,.07);border-radius:8px;padding:5px 10px;font-size:14px}
+.al .btn{width:auto;margin:12px 0 0;padding:9px 18px}
 </style>
 </head>
 <body>
@@ -255,6 +266,28 @@ function drawAll(){
 document.addEventListener("click", function(e){
   if(e.target.closest('[data-go="secAll"]')){ setTimeout(drawAll, 80); }
 });
+
+async function loadAlerts(){
+  const box = document.getElementById("alertList");
+  const { data, error } = await sb.from("alerts").select("id, level, is_test, created_at, buzz, sales, action, handled, verified, reject_reason").order("created_at",{ascending:false}).limit(10);
+  if(error){ box.innerHTML = '<p class="muted">Could not load alerts.</p>'; return; }
+  if(!data || !data.length){ box.innerHTML = '<p class="muted">No alerts for your ward. All clear.</p>'; return; }
+  const state = a => !a.handled ? (a.verified==="rejected" ? ["Rejected, redo","#f87171",0] : ["Action needed","#f87171",0]) : (a.verified==="verified" ? ["Verified","#34d399",2] : ["Waiting for review","#fbbf24",1]);
+  const n = [0,0,0];
+  data.forEach(a => n[state(a)[2]]++);
+  const stats = '<div class="stats">' + ["Action needed","Waiting for review","Verified"].map((label,i) => '<div class="stat"><b>'+n[i]+'</b>'+label+'</div>').join("") + '</div>';
+  const list = data.slice().sort((x,y) => state(x)[2] - state(y)[2]).map(a => {
+    const s = state(a);
+    const when = new Date(a.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
+    return '<div class="al" style="--c:'+s[1]+'"><div class="alhead"><div><strong>'+esc(a.level)+' risk'+(a.is_test?" (test)":"")+'</strong> <span class="muted">'+esc(when)+'</span></div><span class="pillx">'+s[0]+'</span></div>'
+      + (a.buzz!==null && a.sales!==null ? '<div class="chips"><span>Buzz '+esc(a.buzz)+'</span><span>Medicine sales '+esc(a.sales)+'</span></div>' : '')
+      + '<div>'+esc(a.action || "Send fogging team and alert local residents.")+'</div>'
+      + (a.verified==="rejected" && !a.handled ? '<div style="margin-top:8px;color:#f87171">Reason: '+esc(a.reject_reason || "No reason given")+'</div>' : '')
+      + (!a.handled ? '<button class="btn" type="button" data-proof="'+esc(a.id)+'">Mark as handled</button>' : '')
+      + '</div>';
+  }).join("");
+  box.innerHTML = stats + list;
+}
 
 async function init(){
   const { data:{ session } } = await sb.auth.getSession();
