@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Official Dashboard - Dengue Early Warning</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="./theme.css" />
+<style>
+.wrap{max-width:760px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.top .btn{width:auto;margin:0;padding:10px 16px}
+.card{padding:24px;margin-bottom:16px}
+.risk{display:inline-block;padding:6px 16px;border-radius:999px;font-weight:700;font-size:18px;border:1px solid var(--line)}
+.risk.High{color:var(--red);background:rgba(248,113,113,.12)}
+.risk.Medium{color:var(--amber);background:rgba(251,191,36,.12)}
+.risk.Low{color:var(--green);background:rgba(52,211,153,.12)}
+.tag{margin-left:8px;font-size:14px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:18px}
+.kv small{display:block;color:var(--muted);font-size:14px}
+.kv strong{font:700 28px "Space Grotesk",sans-serif}
+.action{margin-top:18px;padding:14px;border-radius:12px;background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.35)}
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="top">
+<div><h1>Official Dashboard</h1><div class="muted" id="who">Checking session...</div></div>
+<button id="logoutBtn" class="btn ghost" type="button">Sign Out</button>
+</div>
+<div class="glass card" id="card"><p class="muted">Loading your ward...</p></div>
+<p class="muted" id="note"></p>
+</main>
+
+<script src="./config.js"></script>
+<script>
+const cfg = window.APP_CONFIG;
+const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+const THINGSPEAK_URL = "https://api.thingspeak.com/channels/3627947/feeds.json?api_key=9DRF3POA69CZVLT8&results=50";
+let mult = 1.5, profile = null, ward = null;
+
+const wards = [
+  { id:1, name:"Ward 1 - Koyambedu", baseBuzz:20, baseMed:15, buzz:null, med:null, temp:null, hum:null, rain:null, isLive:true },
+  { id:2, name:"Ward 2 - Anna Nagar", baseBuzz:18, baseMed:14, buzz:32, med:26, temp:31.2, hum:76, rain:20, isLive:false },
+  { id:3, name:"Ward 3 - T. Nagar", baseBuzz:22, baseMed:18, buzz:38, med:20, temp:32.0, hum:70, rain:10, isLive:false },
+  { id:4, name:"Ward 4 - Adyar", baseBuzz:15, baseMed:12, buzz:14, med:11, temp:30.5, hum:74, rain:5, isLive:false },
+  { id:5, name:"Ward 5 - Velachery", baseBuzz:25, baseMed:20, buzz:28, med:35, temp:31.8, hum:82, rain:45, isLive:false },
+  { id:6, name:"Ward 6 - Mylapore", baseBuzz:16, baseMed:15, buzz:17, med:14, temp:30.8, hum:72, rain:0, isLive:false }
+];
+
+function esc(v){return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function fmt(v){return (v===null||v===undefined||v===""||Number.isNaN(Number(v)))?"--":v;}
+
+function getRisk(w){
+  const b=Number(w.buzz), m=Number(w.med);
+  const bv=w.buzz!==null&&w.buzz!==""&&!Number.isNaN(b);
+  const mv=w.med!==null&&w.med!==""&&!Number.isNaN(m);
+  const bh=bv&&b>w.baseBuzz*mult, mh=mv&&m>w.baseMed*mult;
+  if(bh&&mh) return {level:"High",action:"Send fogging team and alert local residents."};
+  if(bh||mh) return {level:"Medium",action:"Monitor closely and inspect standing water."};
+  return {level:"Low",action:"Normal conditions. Maintain routine sanitation."};
+}
+
+function findWard(text){
+  const t=(text||"").toLowerCase().trim();
+  if(!t) return null;
+  const area=t.split("-").pop().trim();
+  return wards.find(w=>{
+    const n=w.name.toLowerCase();
+    const a=n.split("-").pop().trim();
+    return n.includes(t)||t.includes(n)||(area.length>=3&&(a===area||n.includes(area)));
+  })||null;
+}
+
+function latest(feeds, f){
+  for(let i=feeds.length-1;i>=0;i--){const v=feeds[i][f]; if(v!==null&&v!==undefined&&v!=="") return v;}
+  return null;
+}
+
+function render(){
+  const card=document.getElementById("card");
+  if(!ward){
+    card.innerHTML='<h2>No ward data</h2><p class="muted">Your assigned ward "'+esc(profile.ward||"not set")+'" has no data yet. Please contact the Operator.</p>';
+    return;
+  }
+  const r=getRisk(ward);
+  card.innerHTML=
+    '<h2 style="font-size:24px;margin-bottom:12px">'+esc(ward.name)+'</h2>'+'<span class="risk '+r.level+'">'+r.level+' risk</span><span class="tag">'+(ward.isLive?"Live":"Demo data")+'</span>'+'<div class="kv">'+'<div><small>Buzz count</small><strong>'+esc(fmt(ward.buzz))+'</strong></div>'+'<div><small>Medicine sales</small><strong>'+esc(fmt(ward.med))+'</strong></div>'+'<div><small>Temperature</small><strong>'+esc(fmt(ward.temp))+(ward.temp!==null?" °C":"")+'</strong></div>'+'<div><small>Humidity</small><strong>'+esc(fmt(ward.hum))+(ward.hum!==null?" %":"")+'</strong></div>'+'<div><small>Rain</small><strong>'+esc(fmt(ward.rain))+(ward.rain!==null?" %":"")+'</strong></div>'+'</div>'+'<div class="action"><strong>Recommended action:</strong> '+esc(r.action)+'</div>';
+}
+
+async function fetchLive(){
+  try{
+    const res=await fetch(THINGSPEAK_URL,{cache:"no-store"});
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const feeds=(await res.json()).feeds||[];
+    const w=wards[0];
+    w.buzz=latest(feeds,"field1"); w.temp=latest(feeds,"field2"); w.hum=latest(feeds,"field3");
+    w.rain=latest(feeds,"field4"); w.med=latest(feeds,"field5");
+  }catch(e){}
+  render();
+}
+
+async function init(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if(!session){ window.location.href="./login.html"; return; }
+  const { data:p, error } = await sb.from("profiles").select("role,status,email,ward,full_name").eq("id",session.user.id).single();
+  if(error||!p||p.role!=="official"||p.status!=="approved"){
+    await sb.auth.signOut(); window.location.href="./login.html"; return;
+  }
+  profile=p;
+  document.getElementById("who").textContent=(p.full_name||p.email)+(p.ward?" | "+p.ward:"");
+  const s=await sb.from("settings").select("risk_multiplier").eq("id",1).single();
+  if(s.data&&s.data.risk_multiplier) mult=Number(s.data.risk_multiplier);
+  ward=findWard(p.ward);
+  render();
+  if(ward&&ward.isLive){ fetchLive(); setInterval(fetchLive,20000); }
+}
+
+document.getElementById("logoutBtn").addEventListener("click", async ()=>{
+  try{ await sb.auth.signOut(); }catch(e){}
+  window.location.replace("./login.html");
+});
+init();
+</script>
+</body>
+</html>

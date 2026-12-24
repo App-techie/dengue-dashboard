@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign Up — Dengue Early Warning System</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <link rel="stylesheet" href="./theme.css" />
+  <style>
+    .form-panel { max-width: 480px; margin: 0 auto; padding: 28px; }
+    .form-panel h1 { font-size: 28px; }
+    .role-fields { display: none; }
+    .turnstile-wrap { margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="form-panel glass">
+      <h1>Request Access</h1>
+      <p class="muted">Register for Official or Medical Shop access. An Operator reviews all accounts before activation.</p>
+
+      <form id="signupForm">
+        <label for="role">Role</label>
+        <select id="role" required>
+          <option value="">Select role</option>
+          <option value="official">Health Official</option>
+          <option value="shop">Medical Shop</option>
+        </select>
+
+        <label for="fullName">Full Name / Contact Person</label>
+        <input id="fullName" type="text" required placeholder="e.g. Dr. Karthik Nair" />
+
+        <label for="username">Username</label>
+        <input id="username" type="text" required minlength="3" pattern="[a-zA-Z0-9_]+" placeholder="e.g. ward12_official" />
+        <div id="usernameHint" class="hint" aria-live="polite">Letters, numbers, and underscores only.</div>
+
+        <label for="email">Email Address</label>
+        <input id="email" type="email" required placeholder="name@example.com" />
+
+        <div id="officialFields" class="role-fields">
+          <label for="ward">Assigned Ward / Zone</label>
+          <input id="ward" type="text" placeholder="e.g. Zone 8 - Anna Nagar" />
+        </div>
+
+        <div id="shopFields" class="role-fields">
+          <label for="shopName">Medical Shop Name</label>
+          <input id="shopName" type="text" placeholder="e.g. Sri Murugan Medicals" />
+          <label for="licenseNo">Drug License Number</label>
+          <input id="licenseNo" type="text" placeholder="e.g. TN-CHN-12345" />
+        </div>
+
+        <div class="turnstile-wrap">
+          <div id="turnstileWidget"></div>
+        </div>
+
+        <button id="submitBtn" class="btn" type="submit">Submit for Approval</button>
+        <div id="statusBox" class="status" aria-live="polite"></div>
+      </form>
+
+      <div class="footer">
+        Already approved? <a href="./login.html">Sign in</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="./config.js"></script>
+  <script>
+    const cfg = window.APP_CONFIG;
+    const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+
+    const roleEl = document.getElementById("role");
+    const officialFields = document.getElementById("officialFields");
+    const shopFields = document.getElementById("shopFields");
+    const usernameEl = document.getElementById("username");
+    const usernameHint = document.getElementById("usernameHint");
+    const statusBox = document.getElementById("statusBox");
+    const submitBtn = document.getElementById("submitBtn");
+
+    let turnstileToken = "";
+    let usernameAvailable = false;
+    let checkTimer = null;
+
+    function showStatus(msg, isError = false) {
+      statusBox.textContent = msg;
+      statusBox.className = `status show ${isError ? "err" : "ok"}`;
+    }
+
+    roleEl.addEventListener("change", () => {
+      officialFields.style.display = roleEl.value === "official" ? "block" : "none";
+      shopFields.style.display = roleEl.value === "shop" ? "block" : "none";
+    });
+
+    function mountTurnstile() {
+      if (!window.turnstile || !cfg.TURNSTILE_SITE_KEY) return;
+      window.turnstile.render("#turnstileWidget", {
+        sitekey: cfg.TURNSTILE_SITE_KEY,
+        theme: "dark",
+        callback: (token) => { turnstileToken = token; },
+        "expired-callback": () => { turnstileToken = ""; },
+      });
+    }
+    window.addEventListener("load", () => setTimeout(mountTurnstile, 300));
+
+    usernameEl.addEventListener("input", () => {
+      clearTimeout(checkTimer);
+      const val = usernameEl.value.trim();
+      usernameAvailable = false;
+
+      if (val.length < 3) {
+        usernameHint.textContent = "Username must be at least 3 characters.";
+        usernameHint.className = "hint";
+        return;
+      }
+
+      usernameHint.textContent = "Checking availability...";
+      usernameHint.className = "hint";
+
+      checkTimer = setTimeout(async () => {
+        const { data, error } = await sb.rpc("is_username_available", { p_username: val });
+        if (error) {
+          usernameHint.textContent = "Could not verify username right now.";
+          usernameHint.className = "hint err";
+          return;
+        }
+        usernameAvailable = Boolean(data);
+        usernameHint.textContent = usernameAvailable ? "Username is available." : "Username is already taken.";
+        usernameHint.className = `hint ${usernameAvailable ? "ok" : "err"}`;
+      }, 350);
+    });
+
+    document.getElementById("signupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusBox.className = "status";
+
+      const role = roleEl.value;
+      const fullName = document.getElementById("fullName").value.trim();
+      const username = usernameEl.value.trim();
+      const email = document.getElementById("email").value.trim();
+      const password = Array.from(crypto.getRandomValues(new Uint8Array(24))).map((b) => b.toString(16).padStart(2, "0")).join("") + "Aa1!";
+
+      if (!role) return showStatus("Please select a role.", true);
+      if (!usernameAvailable) return showStatus("Please choose an available username.", true);
+      if (!turnstileToken) return showStatus("Please complete the Turnstile verification.", true);
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting...";
+
+      try {
+        const { data, error } = await sb.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              role,
+              full_name: fullName,
+              username,
+              ward: role === "official" ? document.getElementById("ward").value.trim() : null,
+              shop_name: role === "shop" ? document.getElementById("shopName").value.trim() : null,
+              license_no: role === "shop" ? document.getElementById("licenseNo").value.trim() : null,
+              turnstile_token: turnstileToken,
+            },
+          },
+        });
+
+        if (error) throw error;
+
+        // If your DB trigger doesn't already insert into profiles, keep this fallback safe
+        if (data.user) {
+          await sb.from("profiles").upsert({
+            id: data.user.id,
+            email,
+            username,
+            full_name: fullName,
+            role,
+            status: "pending",
+            ward: role === "official" ? document.getElementById("ward").value.trim() : null,
+            shop_name: role === "shop" ? document.getElementById("shopName").value.trim() : null,
+            license_no: role === "shop" ? document.getElementById("licenseNo").value.trim() : null,
+          }, { onConflict: "id", ignoreDuplicates: true });
+        }
+
+        showStatus("Registration submitted. Wait for Operator approval before logging in.");
+        e.target.reset();
+        officialFields.style.display = "none";
+        shopFields.style.display = "none";
+        turnstileToken = "";
+        if (window.turnstile) window.turnstile.reset("#turnstileWidget");
+      } catch (err) {
+        showStatus(err.message || "Signup failed.", true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Submit for Approval";
+      }
+    });
+  </script>
+</body>
+</html>

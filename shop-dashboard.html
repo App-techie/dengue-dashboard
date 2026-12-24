@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Medical Shop Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="./theme.css" />
+<style>
+.wrap{max-width:640px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.top .btn{width:auto;margin:0;padding:10px 16px}
+.card{padding:24px;margin-bottom:16px}
+.card h2{font-size:22px;margin-bottom:6px}
+.state{display:inline-block;padding:4px 12px;border-radius:999px;font-size:14px;font-weight:600;border:1px solid var(--line);margin-bottom:10px}
+.state.done{color:var(--green)}
+.state.todo{color:var(--amber)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="top">
+<div><h1 id="shopName">Medical Shop</h1><div class="muted" id="who">Checking session...</div></div>
+<button id="logoutBtn" class="btn ghost" type="button">Sign Out</button>
+</div>
+
+<div class="glass card">
+<h2>Today's fever-medicine sales</h2>
+<div id="state" class="state todo">Not submitted today</div>
+<p class="muted" style="margin:0">Enter how many fever-medicine units you sold today. You can change it until the day ends.</p>
+<form id="salesForm">
+<label for="units">Units sold today</label>
+<input id="units" type="number" min="0" step="1" required placeholder="e.g. 24" />
+<button id="saveBtn" class="btn" type="submit">Submit</button>
+<div id="msg" class="status" aria-live="polite"></div>
+</form>
+</div>
+
+<div class="glass card">
+<h2>Last 7 days</h2>
+<table>
+<thead><tr><th>Date</th><th>Units</th></tr></thead>
+<tbody id="rows"><tr><td colspan="2" class="muted">Loading...</td></tr></tbody>
+</table>
+</div>
+</main>
+
+<script src="./config.js"></script>
+<script>
+const cfg = window.APP_CONFIG;
+const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+let me = null, profile = null;
+
+function ymd(d){
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function esc(v){return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function show(msg, err){
+  const m = document.getElementById("msg");
+  m.textContent = msg;
+  m.className = "status show " + (err ? "err" : "ok");
+}
+
+async function guard(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if(!session){ window.location.href = "./login.html"; return false; }
+  const { data:p, error } = await sb.from("profiles").select("id, role, status, shop_name, full_name, ward, email").eq("id", session.user.id).single();
+  if(error || !p || p.role !== "shop" || p.status !== "approved"){
+    await sb.auth.signOut();
+    window.location.href = "./login.html";
+    return false;
+  }
+  me = session; profile = p;
+  document.getElementById("shopName").textContent = p.shop_name || p.full_name || "Medical Shop";
+  document.getElementById("who").textContent = p.email + (p.ward ? " | " + p.ward : "");
+  return true;
+}
+
+async function loadSales(){
+  const from = new Date(); from.setDate(from.getDate() - 6);
+  const { data, error } = await sb.from("shop_sales").select("sale_date, units").eq("shop_id", me.user.id).gte("sale_date", ymd(from)).order("sale_date", {ascending:false});
+  const rows = document.getElementById("rows");
+  if(error){ rows.innerHTML = '<tr><td colspan="2">Could not load sales.</td></tr>'; return; }
+  const today = ymd(new Date());
+  const t = (data || []).find(r => r.sale_date === today);
+  const st = document.getElementById("state");
+  if(t){
+    st.textContent = "Submitted today: " + t.units;
+    st.className = "state done";
+    document.getElementById("units").value = t.units;
+    document.getElementById("saveBtn").textContent = "Update";
+  } else {
+    st.textContent = "Not submitted today";
+    st.className = "state todo";
+  }
+  rows.innerHTML = (data && data.length)
+    ? data.map(r => "<tr><td>"+esc(r.sale_date)+"</td><td>"+esc(r.units)+"</td></tr>").join("")
+    : '<tr><td colspan="2" class="muted">No sales yet.</td></tr>';
+}
+
+document.getElementById("salesForm").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const units = Number(document.getElementById("units").value);
+  if(!Number.isInteger(units) || units < 0){ show("Enter a whole number, 0 or more.", true); return; }
+  const btn = document.getElementById("saveBtn");
+  btn.disabled = true;
+  const { error } = await sb.from("shop_sales").upsert(
+    { shop_id: me.user.id, ward: profile.ward || null, sale_date: ymd(new Date()), units: units },
+    { onConflict: "shop_id,sale_date" }
+  );
+  btn.disabled = false;
+  if(error){ show(error.message || "Could not save.", true); return; }
+  show("Saved. Thank you.", false);
+  loadSales();
+});
+
+document.getElementById("logoutBtn").addEventListener("click", async ()=>{
+  try{ await sb.auth.signOut(); }catch(err){}
+  window.location.replace("./login.html");
+});
+
+(async ()=>{ if(await guard()) loadSales(); })();
+</script>
+</body>
+</html>

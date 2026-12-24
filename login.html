@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — Dengue Early Warning System</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="./theme.css" />
+  <style>
+    .wrap { max-width: 900px; margin: 0 auto; }
+    .hero { text-align: center; margin-bottom: 28px; }
+    .hero h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; }
+    .hero p { color: var(--muted); font-size: 18px; margin: 12px 0 0; }
+    .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .role-card { padding: 30px 16px; text-align: center; cursor: pointer; color: var(--text); font: inherit; transition: transform .25s, box-shadow .25s, border-color .25s; }
+    .role-card:hover { transform: translateY(-6px); border-color: var(--accent); box-shadow: 0 14px 44px rgba(45,212,191,.28); }
+    .role-card i, .role-card svg { width: 48px; height: 48px; color: var(--accent); stroke-width: 1.6; }
+    .role-card .nm { display: block; margin-top: 14px; font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; }
+    .role-card .ds { display: block; margin-top: 6px; color: var(--muted); font-size: 15px; }
+    .form-panel { max-width: 440px; margin: 0 auto; padding: 28px; }
+    .backlink { background: none; border: 0; color: var(--accent); font-size: 15px; font-weight: 600; cursor: pointer; padding: 0; margin-bottom: 10px; }
+    .form-panel h2 { font-size: 26px; }
+    .turnstile-wrap { margin-top: 16px; }
+    @media (max-width: 700px) { .roles { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div id="roleScreen">
+      <div class="hero">
+        <h1>Dengue Early Warning System</h1>
+        <p>Mosquito buzz and medicine sales, watched together, to warn your ward early.</p>
+      </div>
+      <div class="roles">
+        <button type="button" class="role-card glass" data-role="operator"><i data-lucide="shield-check" aria-hidden="true"></i><span class="nm">Operator</span><span class="ds">Manage the system</span></button>
+        <button type="button" class="role-card glass" data-role="official"><i data-lucide="landmark" aria-hidden="true"></i><span class="nm">Government Official</span><span class="ds">View ward risk</span></button>
+        <button type="button" class="role-card glass" data-role="shop"><i data-lucide="pill" aria-hidden="true"></i><span class="nm">Medical Shop</span><span class="ds">Enter daily sales</span></button>
+      </div>
+    </div>
+
+    <div id="loginScreen" class="hidden">
+      <div class="form-panel glass">
+        <button type="button" id="backBtn" class="backlink">← Back</button>
+        <h2 id="pageTitle">Sign In</h2>
+        <p id="pageSub" class="muted">Enter your email and password.</p>
+
+        <form id="loginForm">
+          <label for="email">Email Address</label>
+          <input id="email" type="email" required placeholder="name@example.com" />
+
+          <label for="password">Password</label>
+          <input id="password" type="password" required placeholder="Your password" />
+
+          <div class="turnstile-wrap">
+            <div id="turnstileWidget"></div>
+          </div>
+
+          <button id="loginBtn" class="btn" type="submit">Sign In</button>
+          <div id="statusBox" class="status" aria-live="polite"></div>
+        </form>
+
+        <form id="changePasswordForm" class="hidden">
+          <label for="newPassword">New Password</label>
+          <input id="newPassword" type="password" required minlength="8" placeholder="At least 8 characters" />
+
+          <label for="confirmPassword">Confirm New Password</label>
+          <input id="confirmPassword" type="password" required minlength="8" placeholder="Repeat new password" />
+
+          <button id="changePwdBtn" class="btn" type="submit">Update Password & Continue</button>
+          <div id="pwdStatusBox" class="status" aria-live="polite"></div>
+        </form>
+
+        <div id="footerLinks" class="footer">
+          Need an Official or Medical Shop account? <a href="./signup.html">Request access</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./config.js"></script>
+  <script>
+    lucide.createIcons();
+    const cfg = window.APP_CONFIG;
+    const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+
+    const loginForm = document.getElementById("loginForm");
+    const changePasswordForm = document.getElementById("changePasswordForm");
+    const loginBtn = document.getElementById("loginBtn");
+    const changePwdBtn = document.getElementById("changePwdBtn");
+    const statusBox = document.getElementById("statusBox");
+    const pwdStatusBox = document.getElementById("pwdStatusBox");
+
+    let turnstileToken = "";
+    let activeProfile = null;
+    let selectedRole = null;
+    const roleNames = { operator: "Operator", official: "Government Official", shop: "Medical Shop" };
+    document.querySelectorAll(".role-card").forEach((c) => c.addEventListener("click", () => {
+      selectedRole = c.dataset.role;
+      document.getElementById("roleScreen").classList.add("hidden");
+      document.getElementById("loginScreen").classList.remove("hidden");
+      document.getElementById("pageTitle").textContent = roleNames[selectedRole] + " Sign In";
+      document.getElementById("footerLinks").classList.toggle("hidden", selectedRole === "operator");
+      document.getElementById("email").focus();
+    }));
+    document.getElementById("backBtn").addEventListener("click", () => {
+      selectedRole = null;
+      statusBox.className = "status";
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("roleScreen").classList.remove("hidden");
+    });
+
+    function showMsg(el, msg, isError = false) {
+      el.textContent = msg;
+      el.className = `status show ${isError ? "err" : "ok"}`;
+    }
+
+    function redirectByRole(role) {
+      const target = cfg.REDIRECTS[role];
+      if (!target) {
+        showMsg(statusBox, `No dashboard route configured for role: ${role}`, true);
+        return;
+      }
+      window.location.href = target;
+    }
+
+    function mountTurnstile() {
+      if (!window.turnstile || !cfg.TURNSTILE_SITE_KEY) return;
+      window.turnstile.render("#turnstileWidget", {
+        sitekey: cfg.TURNSTILE_SITE_KEY,
+        theme: "dark",
+        callback: (token) => { turnstileToken = token; },
+        "expired-callback": () => { turnstileToken = ""; },
+      });
+    }
+    window.addEventListener("load", () => setTimeout(mountTurnstile, 300));
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusBox.className = "status";
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (cfg.TURNSTILE_SITE_KEY && !turnstileToken) {
+        return showMsg(statusBox, "Please complete the Turnstile verification.", true);
+      }
+
+      loginBtn.disabled = true;
+      loginBtn.textContent = "Signing in...";
+
+      try {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+
+        const { data: profile, error: profErr } = await sb
+          .from("profiles")
+          .select("id, role, status, must_change_password")
+          .eq("id", data.user.id)
+          .single();
+
+        if (profErr || !profile) {
+          await sb.auth.signOut();
+          throw new Error("Profile not found. Contact the Operator.");
+        }
+
+        if (profile.role !== selectedRole || profile.status !== "approved") {
+          await sb.auth.signOut();
+          throw new Error("This account cannot sign in here. Please check the sign-in option you chose, or contact the Operator.");
+        }
+
+        if (profile.status === "pending") {
+          await sb.auth.signOut();
+          throw new Error("Your account is pending Operator approval.");
+        }
+
+        if (profile.status === "rejected") {
+          await sb.auth.signOut();
+          throw new Error("Your registration was rejected by the Operator.");
+        }
+
+        if (profile.status !== "approved") {
+          await sb.auth.signOut();
+          throw new Error("Your account is not active yet.");
+        }
+
+        activeProfile = profile;
+
+        if (profile.must_change_password) {
+          document.getElementById("pageTitle").textContent = "Change Password";
+          document.getElementById("pageSub").textContent = "Please set a new password before entering your dashboard.";
+          loginForm.classList.add("hidden");
+          document.getElementById("footerLinks").classList.add("hidden");
+          changePasswordForm.classList.remove("hidden");
+          return;
+        }
+
+        redirectByRole(profile.role);
+      } catch (err) {
+        showMsg(statusBox, err.message || "Sign in failed.", true);
+        turnstileToken = "";
+        if (window.turnstile) window.turnstile.reset("#turnstileWidget");
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = "Sign In";
+      }
+    });
+
+    changePasswordForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      pwdStatusBox.className = "status";
+
+      const newPassword = document.getElementById("newPassword").value;
+      const confirmPassword = document.getElementById("confirmPassword").value;
+
+      if (newPassword !== confirmPassword) {
+        return showMsg(pwdStatusBox, "Passwords do not match.", true);
+      }
+
+      changePwdBtn.disabled = true;
+      changePwdBtn.textContent = "Updating...";
+
+      try {
+        const { error: updAuthErr } = await sb.auth.updateUser({ password: newPassword });
+        if (updAuthErr) throw updAuthErr;
+
+        const { error: updProfErr } = await sb
+          .from("profiles")
+          .update({ must_change_password: false })
+          .eq("id", activeProfile.id);
+
+        if (updProfErr) throw updProfErr;
+
+        redirectByRole(activeProfile.role);
+      } catch (err) {
+        showMsg(pwdStatusBox, err.message || "Could not update password.", true);
+      } finally {
+        changePwdBtn.disabled = false;
+        changePwdBtn.textContent = "Update Password & Continue";
+      }
+    });
+  </script>
+</body>
+</html>

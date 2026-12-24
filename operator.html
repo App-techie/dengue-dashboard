@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Operator Command Centre - Dengue Early Warning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/deck.gl@9.0.38/dist.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#050b16;--panel:rgba(255,255,255,0.06);--line:rgba(255,255,255,0.12);--text:#e8f0f8;--muted:#9bb0c4;--accent:#2dd4bf;--green:#34d399;--amber:#fbbf24;--red:#f87171}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;color:var(--text);background:var(--bg);min-height:100vh;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 15% 10%,rgba(45,212,191,.18),transparent 60%),radial-gradient(800px 500px at 90% 90%,rgba(56,100,255,.16),transparent 60%);animation:aurora 18s ease-in-out infinite alternate}
+body::after{content:"";position:fixed;inset:0;z-index:-1;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:28px 28px}
+@keyframes aurora{to{transform:translate(30px,-20px) scale(1.08)}}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:248px;padding:22px 14px;border-right:1px solid var(--line);background:rgba(8,14,26,.7);backdrop-filter:blur(18px);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 10px 20px;font-family:"Space Grotesk";font-weight:700;font-size:18px}
+.brand i{color:var(--accent)}
+.nav{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border:0;border-radius:12px;background:none;color:var(--muted);font:500 15px Inter;cursor:pointer;text-align:left;position:relative}
+.nav:hover{background:var(--panel);color:var(--text)}
+.nav.active{background:rgba(45,212,191,.1);color:var(--text)}
+.nav.active::before{content:"";position:absolute;left:-14px;top:8px;bottom:8px;width:4px;border-radius:4px;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+.nav i{width:20px;height:20px}
+.main{flex:1;min-width:0;padding:0 28px 40px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0;flex-wrap:wrap}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 10px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(16px);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.page-title{font-size:34px;margin:6px 0 4px}
+.sub{color:var(--muted);margin:0 0 22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.stat{padding:20px;transition:transform .2s}
+.stat:hover{transform:translateY(-4px)}
+.stat .lbl{color:var(--muted);font-size:14px;display:flex;align-items:center;gap:8px}
+.stat .num{font:700 40px "Space Grotesk";margin-top:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--line)}
+.pill.pending{color:var(--amber)}
+.pill.live{color:var(--green)}
+.pill.demo{color:var(--amber)}
+.pill.high{color:var(--red)}
+.pill.med{color:var(--amber)}
+.pill.low{color:var(--green)}
+button{font-family:Inter}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:600;font-size:14px;cursor:pointer;color:#04121a;background:var(--accent);transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(45,212,191,.35)}
+.btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--line)}
+.btn.ok{background:var(--green)}.btn.no{background:var(--red)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.req{padding:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px;transition:opacity .3s,transform .3s}
+.req.out{opacity:0;transform:translateX(40px)}
+.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),#3b82f6);color:#04121a;font:700 18px "Space Grotesk"}
+.req .info{flex:1;min-width:200px}
+.req .info small{color:var(--muted)}
+.section{display:none;animation:fade .3s}
+.section.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.skel{height:84px;border-radius:18px;margin-bottom:14px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.1),rgba(255,255,255,.04));background-size:200% 100%;animation:shim 1.4s infinite}
+@keyframes shim{to{background-position:-200% 0}}
+#toasts{position:fixed;top:18px;right:18px;display:flex;flex-direction:column;gap:10px;z-index:50}
+.toast{padding:14px 18px;border-radius:12px;background:#0d1a2b;border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.5);animation:fade .25s}
+.toast.err{border-color:var(--red)}
+.sr{position:absolute;left:-9999px}
+.mapwrap{display:grid;grid-template-columns:1fr 340px;gap:16px}
+#map3d{height:560px;min-height:560px;border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+.mapnote{color:var(--muted);font-size:14px;margin:10px 0 0}
+.wardcard{padding:20px}
+.wardcard h2{font-size:22px;margin-bottom:10px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:12px 0}
+.kv div small{display:block;color:var(--muted);font-size:13px}
+.kv div strong{font-size:17px}
+.chartbox{height:130px;margin:10px 0}
+.action{padding:12px;border-radius:12px;background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.35);font-size:15px}
+.sidecol{display:flex;flex-direction:column;gap:14px}
+.wardlist{padding:14px}
+.filters{display:flex;gap:8px;margin-bottom:10px}
+.filters input,.filters select{padding:10px 12px;font-size:15px;color:var(--text);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;font-family:Inter}
+.filters input{flex:1;min-width:0}
+.filters select option{background:#0b1626;color:var(--text)}
+#wardItems{list-style:none;margin:0;padding:0;max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.witem{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);font:500 14px Inter;cursor:pointer;text-align:left}
+.witem:hover{border-color:var(--accent);background:rgba(45,212,191,.08)}
+.witem.sel{border-color:var(--accent);background:rgba(45,212,191,.14)}
+.wcount{color:var(--muted);font-size:13px;margin:8px 0 0}
+@media(max-width:1000px){.mapwrap{grid-template-columns:1fr}}
+@media(max-width:800px){.sidebar{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;height:auto;flex-direction:row;justify-content:space-around;padding:8px;z-index:20;border-right:0;border-top:1px solid var(--line)}.brand,.nav span{display:none}.nav.active::before{display:none}.main{padding:0 16px 90px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#alertsSection .rule{display:flex !important;flex-direction:row !important;align-items:flex-start;gap:14px;padding:16px 18px;margin-bottom:16px}
+#alertsSection .rule i,#alertsSection .rule svg{flex:none;width:24px;height:24px;color:var(--red)}
+#alertsSection .rule div{flex:1}
+#alertsSection .alertbar{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px}
+#alertsSection .alertbar select{padding:11px 14px;font-size:15px;color:var(--text);background:#0b1626;border:1px solid var(--line);border-radius:10px;font-family:Inter,sans-serif;min-width:220px}
+#alertsSection .alertbar .btn{margin:0;display:inline-flex;align-items:center;gap:8px;width:auto}
+#alertsSection table{width:100%;border-collapse:collapse;font-size:15px}
+#alertsSection th,#alertsSection td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+#alertsSection th{color:var(--muted);font-weight:600;font-size:14px}
+#alertsSection tbody tr:last-child td{border-bottom:0}
+#alertsSection .alertmsg{padding:14px 16px;border-radius:12px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4);margin-bottom:16px;display:none}
+#alertsSection .alertmsg.show{display:block}
+#alertsSection .alertform{display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:14px;padding:18px;margin-bottom:16px}
+#alertsSection .alertform > div{display:flex;flex-direction:column;gap:6px}
+#alertsSection .alertform label{font-size:14px;font-weight:600;color:var(--muted);margin:0}
+#alertsSection .alertform select{padding:11px 14px;font-size:15px;color:var(--text);background:#0b1626;border:1px solid var(--line);border-radius:10px;font-family:Inter,sans-serif;min-width:240px}
+#alertsSection .alertform select option{background:#0b1626;color:var(--text)}
+#alertsSection .alertform .btn{display:inline-flex;align-items:center;gap:8px;width:auto;margin:0}
+#alertsSection .tablewrap{overflow-x:auto}
+#alertsSection table.log{width:100%;border-collapse:collapse;font-size:15px}
+#alertsSection table.log th,#alertsSection table.log td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+#alertsSection table.log th{color:var(--muted);font-weight:600;font-size:14px}
+#alertsSection table.log tbody tr:last-child td{border-bottom:0}
+#shopsSection .summary{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+#shopsSection .summary .glass{padding:14px 18px;min-width:160px}
+#shopsSection .summary small{display:block;color:var(--muted);font-size:14px}
+#shopsSection .summary strong{font:700 28px "Space Grotesk",sans-serif}
+#shopsSection .tablewrap{overflow-x:auto}
+#shopsSection table{width:100%;border-collapse:collapse;font-size:15px}
+#shopsSection th,#shopsSection td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+#shopsSection th{color:var(--muted);font-weight:600;font-size:14px}
+#shopsSection tbody tr:last-child td{border-bottom:0}
+#shopsSection tr.missing td{background:rgba(251,191,36,.07)}
+#shopsSection .pill.yes{color:var(--green)}
+#shopsSection .pill.no{color:var(--amber)}
+#settingsSection .setcard{padding:22px;margin-bottom:16px;max-width:560px}
+#settingsSection .setcard h2{font-size:22px;margin-bottom:6px}
+#settingsSection label{display:block;font-size:15px;font-weight:600;margin:14px 0 6px}
+#settingsSection input{width:100%;padding:12px 14px;font-size:16px;color:var(--text);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;font-family:Inter,sans-serif}
+#settingsSection .btn{margin-top:16px}
+#settingsSection .checks{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;font-size:15px}
+#settingsSection .checks li{color:var(--muted)}
+#settingsSection .checks li.ok{color:var(--green)}
+#settingsSection .formmsg{margin-top:12px;font-size:15px;min-height:20px}
+#settingsSection .formmsg.err{color:var(--red)}
+#settingsSection .formmsg.good{color:var(--green)}
+#usersSection .tablewrap{overflow-x:auto}
+#usersSection table{width:100%;border-collapse:collapse;font-size:15px}
+#usersSection th,#usersSection td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+#usersSection th{color:var(--muted);font-weight:600;font-size:14px}
+#usersSection tbody tr:last-child td{border-bottom:0}
+#usersSection .acts{display:flex;gap:8px;flex-wrap:wrap}
+#usersSection .acts .btn{padding:7px 12px;font-size:13px}
+#usersSection .pill.blocked{color:var(--red)}
+#usersSection .pill.approved{color:var(--green)}
+</style>
+</head>
+<body>
+<div id="toasts" aria-live="polite"></div>
+<div class="layout">
+<nav class="sidebar" aria-label="Main">
+<div class="brand"><i data-lucide="shield-check"></i> Dengue Command</div>
+<button class="nav active" data-go="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
+<button class="nav" data-go="mapSection"><i data-lucide="map"></i><span>Live map</span></button>
+<button class="nav" data-go="alertsSection"><i data-lucide="bell"></i><span>Alerts</span></button>
+<button class="nav" data-go="shopsSection"><i data-lucide="pill"></i><span>Medical shops</span></button>
+<button class="nav" data-go="settingsSection"><i data-lucide="settings"></i><span>Settings</span></button>
+<button class="nav" data-go="usersSection"><i data-lucide="users"></i><span>Users</span></button>
+<button class="nav" data-go="requests"><i data-lucide="user-check"></i><span>Account requests</span></button>
+</nav>
+<div class="main">
+<header class="topbar">
+<div class="live"><span class="dot"></span> Live <span id="clock"></span></div>
+<div><span id="who" class="live"></span> <button id="logoutBtn" class="btn ghost" type="button">Sign Out</button></div>
+</header>
+
+<section id="overview" class="section active">
+<h1 class="page-title">Overview</h1>
+<p class="sub">Command centre for the Dengue Early Warning System.</p>
+<p class="sr" id="srSummary"></p>
+<div class="grid">
+<div class="glass stat"><div class="lbl"><i data-lucide="user-check"></i> Pending requests</div><div class="num" id="statPending">0</div></div>
+<div class="glass stat"><div class="lbl"><i data-lucide="users"></i> Approved users</div><div class="num" id="statApproved">0</div></div>
+<div class="glass stat"><div class="lbl"><i data-lucide="alert-triangle"></i> Wards at risk</div><div class="num" id="statRisk">--</div></div>
+<div class="glass stat"><div class="lbl"><i data-lucide="bell"></i> Alerts today</div><div class="num" id="statAlerts">--</div></div>
+</div>
+</section>
+
+<section id="mapSection" class="section">
+<h1 class="page-title">Live map</h1>
+<p class="sub">Click a ward column or pick a ward from the list.</p>
+
+<div class="mapwrap">
+<div>
+<div id="map3d" role="img" aria-label="3D map of Chennai wards. Use the ward list to read details."></div>
+<p class="mapnote" id="apiStatus">Connecting to ThingSpeak...</p>
+</div>
+<div class="sidecol">
+<div class="glass wardlist">
+<div class="filters">
+<label class="sr" for="wardSearch">Search wards</label>
+<input id="wardSearch" type="search" placeholder="Search ward..." />
+<label class="sr" for="riskFilter">Filter by risk</label>
+<select id="riskFilter"><option value="all">All risks</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option></select>
+</div>
+<ul id="wardItems"></ul>
+<p class="wcount" id="wardCount" aria-live="polite"></p>
+</div>
+<aside class="glass wardcard" id="wardCard" aria-live="polite">
+<h2>Select a ward</h2>
+<p class="muted" style="color:var(--muted)">Click a column on the map or pick a ward from the list.</p>
+</aside>
+</div>
+</div>
+</section>
+
+<section id="alertsSection" class="section">
+<h1 class="page-title">Alerts</h1>
+<p class="sub">Alert rules, test alerts and the alert log.</p>
+<div class="glass rule">
+<i data-lucide="alert-triangle" aria-hidden="true"></i>
+<div><strong>Rule: RED means an alert is due.</strong><br/>
+<small style="color:var(--muted)">A ward turns RED when buzz count AND medicine sales are both above 1.5 times its baseline.</small></div>
+</div>
+<div class="glass alertform">
+<div><label for="alertWard">Ward for test alert</label><select id="alertWard"></select></div>
+<button id="testAlertBtn" class="btn" type="button"><i data-lucide="send"></i> Send test alert</button>
+</div>
+<div class="glass tablewrap">
+<table class="log">
+<caption class="sr">Alert log</caption>
+<thead><tr><th scope="col">Time</th><th scope="col">Ward</th><th scope="col">Type</th><th scope="col">Message</th></tr></thead>
+<tbody id="alertRows"><tr><td colspan="4" style="color:var(--muted)">Loading...</td></tr></tbody>
+</table>
+</div>
+</section>
+
+<section id="shopsSection" class="section">
+<h1 class="page-title">Medical shops</h1>
+<p class="sub">Approved shops and today's fever-medicine sales.</p>
+<div class="summary">
+<div class="glass"><small>Approved shops</small><strong id="shopTotal">--</strong></div>
+<div class="glass"><small>Submitted today</small><strong id="shopDone">--</strong></div>
+<div class="glass"><small>Missing today</small><strong id="shopMissing">--</strong></div>
+</div>
+<div class="glass tablewrap">
+<table>
+<caption class="sr">Medical shops and today's submissions</caption>
+<thead><tr><th scope="col">Shop</th><th scope="col">Ward</th><th scope="col">Today's count</th><th scope="col">Submitted today</th></tr></thead>
+<tbody id="shopRows"><tr><td colspan="4" style="color:var(--muted)">Loading...</td></tr></tbody>
+</table>
+</div>
+</section>
+
+<section id="settingsSection" class="section">
+<h1 class="page-title">Settings</h1>
+<p class="sub">Risk rule and account security.</p>
+
+<div class="glass setcard">
+<h2>Risk multiplier</h2>
+<p class="muted" style="color:var(--muted);margin:0">A ward signal is high when it is above this number times the ward baseline. Default is 1.5.</p>
+<form id="riskForm">
+<label for="riskInput">Multiplier (1 to 5)</label>
+<input id="riskInput" type="number" min="1" max="5" step="0.1" required />
+<button class="btn" type="submit">Save multiplier</button>
+<div id="riskMsg" class="formmsg" role="status" aria-live="polite"></div>
+</form>
+</div>
+
+<div class="glass setcard">
+<h2>Change password</h2>
+<form id="pwForm">
+<label for="curPw">Current password</label>
+<input id="curPw" type="password" autocomplete="current-password" required />
+<label for="newPw">New password</label>
+<input id="newPw" type="password" autocomplete="new-password" required />
+<label for="newPw2">Confirm new password</label>
+<input id="newPw2" type="password" autocomplete="new-password" required />
+<ul class="checks" id="pwChecks" aria-live="polite">
+<li data-c="len">At least 8 characters</li>
+<li data-c="up">An uppercase letter</li>
+<li data-c="num">A number</li>
+<li data-c="sym">A symbol</li>
+<li data-c="match">Both passwords match</li>
+</ul>
+<button class="btn" type="submit" id="pwBtn">Update password</button>
+<div id="pwMsg" class="formmsg" role="status" aria-live="polite"></div>
+</form>
+</div>
+
+<div class="glass setcard">
+<h2>Sign out</h2>
+<p class="muted" style="color:var(--muted);margin:0">Sign out of the operator dashboard on this device.</p>
+<button class="btn ghost" type="button" id="logoutBtn2">Sign Out</button>
+</div>
+</section>
+
+<section id="usersSection" class="section">
+<h1 class="page-title">Users</h1>
+<p class="sub">Approved officials and medical shops. Block, unblock or remove access.</p>
+<div class="glass tablewrap">
+<table>
+<caption class="sr">Approved users</caption>
+<thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+<tbody id="userRows"><tr><td colspan="5" style="color:var(--muted)">Loading...</td></tr></tbody>
+</table>
+</div>
+</section>
+
+<section id="requests" class="section">
+<h1 class="page-title">Account requests</h1>
+<p class="sub">Approve or reject Official and Medical Shop sign-ups.</p>
+<div id="queue"></div>
+</section>
+</div>
+</div>
+<script src="./config.js"></script>
+<script>
+const cfg = window.APP_CONFIG;
+const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let currentSession = null;
+
+function escapeHtml(v){return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+
+function toast(msg, isError=false){
+  const t=document.createElement("div");
+  t.className="toast"+(isError?" err":"");
+  t.setAttribute("role", isError ? "alert" : "status");
+  t.textContent=msg;
+  document.getElementById("toasts").appendChild(t);
+  setTimeout(()=>t.remove(),4000);
+}
+
+function countUp(el, target){
+  target=Number(target)||0;
+  if(reduceMotion){el.textContent=target;return;}
+  const start=performance.now(), dur=900;
+  function step(now){
+    const p=Math.min((now-start)/dur,1);
+    el.textContent=Math.round(target*(1-Math.pow(1-p,3)));
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function tickClock(){
+  document.getElementById("clock").textContent=new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
+}
+
+/* ---------- Ward data and risk (same rule as the public dashboard) ---------- */
+const THINGSPEAK_URL = "https://api.thingspeak.com/channels/3627947/feeds.json?api_key=9DRF3POA69CZVLT8&results=50";
+const wards = [
+  { id:1, name:"Ward 1 - Koyambedu", lat:13.0694, lng:80.1948, baseBuzz:20, baseMed:15, buzz:null, med:null, temp:null, hum:null, rain:null, isLive:true, updated:null },
+  { id:2, name:"Ward 2 - Anna Nagar", lat:13.0850, lng:80.2101, baseBuzz:18, baseMed:14, buzz:32, med:26, temp:31.2, hum:76, rain:20, isLive:false, updated:null },
+  { id:3, name:"Ward 3 - T. Nagar", lat:13.0418, lng:80.2341, baseBuzz:22, baseMed:18, buzz:38, med:20, temp:32.0, hum:70, rain:10, isLive:false, updated:null },
+  { id:4, name:"Ward 4 - Adyar", lat:13.0012, lng:80.2565, baseBuzz:15, baseMed:12, buzz:14, med:11, temp:30.5, hum:74, rain:5, isLive:false, updated:null },
+  { id:5, name:"Ward 5 - Velachery", lat:12.9815, lng:80.2180, baseBuzz:25, baseMed:20, buzz:28, med:35, temp:31.8, hum:82, rain:45, isLive:false, updated:null },
+  { id:6, name:"Ward 6 - Mylapore", lat:13.0339, lng:80.2619, baseBuzz:16, baseMed:15, buzz:17, med:14, temp:30.8, hum:72, rain:0, isLive:false, updated:null }
+];
+let liveFeeds = [];
+let selectedWard = null;
+let miniChart = null;
+
+function fmt(v){return (v===null||v===undefined||v===""||Number.isNaN(Number(v)))?"--":v;}
+
+function getRisk(w){
+  const b=Number(w.buzz), m=Number(w.med);
+  const bv=w.buzz!==null&&w.buzz!==""&&!Number.isNaN(b);
+  const mv=w.med!==null&&w.med!==""&&!Number.isNaN(m);
+  const bh=bv&&b>w.baseBuzz*riskMultiplier, mh=mv&&m>w.baseMed*riskMultiplier;
+  if(bh&&mh) return {level:"High",cls:"high",icon:"alert-triangle",rgb:[248,113,113],action:"Send fogging team and alert local residents."};
+  if(bh||mh) return {level:"Medium",cls:"med",icon:"eye",rgb:[251,191,36],action:"Monitor closely and inspect standing water."};
+  return {level:"Low",cls:"low",icon:"check-circle-2",rgb:[52,211,153],action:"Normal conditions. Maintain routine sanitation."};
+}
+
+function updateRiskCard(){
+  const n=wards.filter(w=>getRisk(w).level==="High").length;
+  document.getElementById("statRisk").textContent=n;
+}
+
+function renderWardButtons(){
+  const q=document.getElementById("wardSearch").value.trim().toLowerCase();
+  const f=document.getElementById("riskFilter").value;
+  const order={High:3,Medium:2,Low:1};
+  const list=wards
+    .filter(w=>w.name.toLowerCase().includes(q))
+    .filter(w=>f==="all"||getRisk(w).level===f)
+    .sort((a,b)=>order[getRisk(b).level]-order[getRisk(a).level]);
+  const ul=document.getElementById("wardItems");
+  ul.innerHTML=list.map(w=>{
+    const r=getRisk(w);
+    const sel=selectedWard&&selectedWard.id===w.id?" sel":"";
+    return '<li><button type="button" class="witem'+sel+'" data-id="'+w.id+'"><span>'+escapeHtml(w.name)+'</span><span class="pill '+r.cls+'"><i data-lucide="'+r.icon+'"></i>'+r.level+'</span></button></li>';
+  }).join("");
+  document.getElementById("wardCount").textContent=list.length+" of "+wards.length+" wards shown";
+  ul.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+    showWard(wards.find(x=>x.id===Number(b.dataset.id)), true);
+  }));
+  lucide.createIcons();
+}
+document.getElementById("wardSearch").addEventListener("input",renderWardButtons);
+document.getElementById("riskFilter").addEventListener("change",renderWardButtons);
+function showWard(w, fly){
+  if(!w) return;
+  selectedWard=w;
+  const r=getRisk(w);
+  const upd=w.updated ? w.updated : (w.isLive ? "--" : "Sample data");
+  document.getElementById("wardCard").innerHTML =
+    '<h2>'+escapeHtml(w.name)+'</h2>'+
+    '<div class="badges"><span class="pill '+r.cls+'"><i data-lucide="'+r.icon+'"></i> '+r.level+' risk</span>'+
+    '<span class="pill '+(w.isLive?"live":"demo")+'">'+(w.isLive?"Live":"Demo data")+'</span></div>'+
+    '<div class="kv">'+
+    '<div><small>Buzz count</small><strong>'+escapeHtml(fmt(w.buzz))+'</strong></div>'+
+    '<div><small>Medicine sales</small><strong>'+escapeHtml(fmt(w.med))+'</strong></div>'+
+    '<div><small>Temperature</small><strong>'+escapeHtml(fmt(w.temp))+(w.temp!==null?" °C":"")+'</strong></div>'+
+    '<div><small>Humidity</small><strong>'+escapeHtml(fmt(w.hum))+(w.hum!==null?" %":"")+'</strong></div>'+
+    '<div><small>Rain</small><strong>'+escapeHtml(fmt(w.rain))+(w.rain!==null?" %":"")+'</strong></div>'+
+    '<div><small>Last updated</small><strong>'+escapeHtml(upd)+'</strong></div>'+
+    '</div>'+
+    '<div class="chartbox"><canvas id="miniChart" aria-label="Trend chart for buzz and medicine sales" role="img"></canvas></div>'+
+    '<div class="action"><strong>Recommended action:</strong> '+escapeHtml(r.action)+'</div>';
+  lucide.createIcons();
+  renderWardButtons();
+  drawMiniChart(w);
+  if(fly && mapObj){
+    mapObj.flyTo({center:[w.lng,w.lat],zoom:13.2,pitch:55,bearing:-12,duration:reduceMotion?0:1200});
+  }
+}
+
+function drawMiniChart(w){
+  if(miniChart){miniChart.destroy();miniChart=null;}
+  const ctx=document.getElementById("miniChart");
+  if(!ctx) return;
+  let labels=[], buzz=[], med=[];
+  if(w.isLive && liveFeeds.length){
+    labels=liveFeeds.map(f=>new Date(f.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
+    buzz=liveFeeds.map(f=>f.field1?Number(f.field1):null);
+    med=liveFeeds.map(f=>f.field5?Number(f.field5):null);
+  } else {
+    labels=["-4","-3","-2","-1","Now"];
+    const b=Number(w.buzz)||0, m=Number(w.med)||0;
+    buzz=[b*0.6,b*0.7,b*0.8,b*0.9,b].map(x=>Math.round(x));
+    med=[m*0.6,m*0.7,m*0.8,m*0.9,m].map(x=>Math.round(x));
+  }
+  miniChart=new Chart(ctx,{
+    type:"line",
+    data:{labels:labels,datasets:[
+      {label:"Buzz",data:buzz,borderColor:"#2dd4bf",borderWidth:2,pointRadius:0,tension:.35,spanGaps:true},
+      {label:"Sales",data:med,borderColor:"#f87171",borderWidth:2,pointRadius:0,tension:.35,spanGaps:true}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:reduceMotion?false:{duration:400},
+      plugins:{legend:{labels:{color:"#e8f0f8",boxWidth:12}}},
+      scales:{x:{ticks:{color:"#9bb0c4",maxTicksLimit:5},grid:{color:"rgba(255,255,255,.06)"}},
+              y:{beginAtZero:true,ticks:{color:"#9bb0c4"},grid:{color:"rgba(255,255,255,.06)"}}}}
+  });
+}
+
+/* ---------- 3D map (MapLibre + deck.gl) ---------- */
+let mapObj=null, deckOverlay=null, pulsePhase=0, mapStarted=false;
+
+function buildLayers(){
+  const high=wards.filter(w=>getRisk(w).level==="High");
+  const pulse=new deck.ScatterplotLayer({
+    id:"pulse", data:high, stroked:true, filled:false,
+    getPosition:d=>[d.lng,d.lat],
+    getRadius:700+pulsePhase*950,
+    getLineColor:[248,113,113,Math.round((1-pulsePhase)*200)],
+    getLineWidth:3, lineWidthMinPixels:2
+  });
+  const cols=new deck.ColumnLayer({
+    id:"cols", data:wards, diskResolution:24, radius:520, extruded:true, pickable:true,
+    elevationScale:75,
+    getPosition:d=>[d.lng,d.lat],
+    getElevation:d=>{const v=Number(d.buzz);return(!Number.isNaN(v)&&v>0)?v:6;},
+    getFillColor:d=>[...getRisk(d).rgb,225],
+    getLineColor:[255,255,255,110], lineWidthMinPixels:1,
+    onClick:info=>{if(info&&info.object) showWard(info.object,false);}
+  });
+  return [pulse,cols];
+}
+
+function refreshDeck(){ if(deckOverlay) deckOverlay.setProps({layers:buildLayers()}); }
+
+function startMap(){
+  if(mapStarted) { if(mapObj) mapObj.resize(); return; }
+  mapStarted=true;
+  const el=document.getElementById("map3d");
+  try{
+    if(!window.maplibregl||!window.deck) throw new Error("3D libraries missing");
+    mapObj=new maplibregl.Map({
+      container:"map3d",
+      style:"https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+      center:[80.225,13.040], zoom:11.7, pitch:50, bearing:-14, antialias:true
+    });
+    mapObj.addControl(new maplibregl.NavigationControl(),"top-right");
+    deckOverlay=new deck.MapboxOverlay({interleaved:false,layers:buildLayers()});
+    mapObj.addControl(deckOverlay);
+    mapObj.on("load",()=>{
+      if(!reduceMotion){
+        (function frame(now){pulsePhase=(now%2400)/2400;refreshDeck();requestAnimationFrame(frame);})(0);
+      }
+    });
+  }catch(err){
+    el.innerHTML='<div class="empty">The 3D map could not load. Use the ward list.</div>';
+  }
+}
+
+/* ---------- Live ThingSpeak data for Ward 1 ---------- */
+function latestNonEmpty(feeds, field){
+  for(let i=feeds.length-1;i>=0;i--){
+    const v=feeds[i][field];
+    if(v!==null&&v!==undefined&&v!=="") return v;
+  }
+  return null;
+}
+
+async function fetchLive(){
+  const st=document.getElementById("apiStatus");
+  try{
+    const res=await fetch(THINGSPEAK_URL,{cache:"no-store"});
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const data=await res.json();
+    const feeds=data.feeds||[];
+    liveFeeds=feeds;
+    const w=wards[0];
+    w.buzz=latestNonEmpty(feeds,"field1");
+    w.temp=latestNonEmpty(feeds,"field2");
+    w.hum=latestNonEmpty(feeds,"field3");
+    w.rain=latestNonEmpty(feeds,"field4");
+    w.med=latestNonEmpty(feeds,"field5");
+    w.updated=feeds.length?new Date(feeds[feeds.length-1].created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"medium"}):"--";
+    st.textContent="Ward 1 is live from ThingSpeak ("+feeds.length+" readings). Other wards are demo data. Refreshes every 20 seconds.";
+  }catch(err){
+    st.textContent="Could not reach ThingSpeak ("+err.message+"). Showing demo data.";
+  }
+  updateRiskCard();
+  renderWardButtons();
+  refreshDeck();
+  if(selectedWard) showWard(wards.find(x=>x.id===selectedWard.id),false);
+}
+
+/* ---------- Alerts ---------- */
+const ALERT_MSG = "Mosquito activity is rising in your ward. The fogging team visits soon. Please empty standing water at home.";
+
+function fillAlertWards(){
+  document.getElementById("alertWard").innerHTML = wards.map(w=>'<option value="'+w.id+'">'+escapeHtml(w.name)+'</option>').join("");
+}
+
+async function loadAlerts(){
+  const body=document.getElementById("alertRows");
+  const { data, error } = await sb.from("alerts").select("id, ward_name, level, message, is_test, created_at").order("created_at",{ascending:false}).limit(50);
+  if(error){
+    body.innerHTML='<tr><td colspan="4">Could not load alerts.</td></tr>';
+    toast(error.message || "Failed to load alerts.", true);
+    return;
+  }
+  const start=new Date(); start.setHours(0,0,0,0);
+  const today=(data||[]).filter(a=>new Date(a.created_at)>=start).length;
+  document.getElementById("statAlerts").textContent=today;
+  if(!data||data.length===0){
+    body.innerHTML='<tr><td colspan="4" style="color:var(--muted)">No alerts yet.</td></tr>';
+    return;
+  }
+  body.innerHTML=data.map(a=>'<tr><td>'+escapeHtml(new Date(a.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}))+'</td><td>'+escapeHtml(a.ward_name)+'</td><td><span class="pill '+(a.is_test?"demo":"high")+'">'+(a.is_test?"Test":"Real")+'</span></td><td>'+escapeHtml(a.message)+'</td></tr>').join("");
+}
+
+document.getElementById("testAlertBtn").addEventListener("click", async ()=>{
+  const btn=document.getElementById("testAlertBtn");
+  const w=wards.find(x=>x.id===Number(document.getElementById("alertWard").value));
+  if(!w) return;
+  btn.disabled=true;
+  const { error } = await sb.from("alerts").insert({ ward_name:w.name, level:getRisk(w).level, message:ALERT_MSG, is_test:true });
+  btn.disabled=false;
+  if(error){ toast(error.message || "Could not log the alert.", true); return; }
+  toast("Test alert logged for "+w.name+". Message: "+ALERT_MSG);
+  loadAlerts();
+});
+
+/* ---------- Medical shops ---------- */
+function todayStr(){
+  const d = new Date();
+  const m = String(d.getMonth()+1).padStart(2,"0");
+  const day = String(d.getDate()).padStart(2,"0");
+  return d.getFullYear()+"-"+m+"-"+day;
+}
+
+async function loadShops(){
+  const body = document.getElementById("shopRows");
+  const shops = await sb.from("profiles").select("id, shop_name, full_name, ward").eq("role","shop").eq("status","approved").order("shop_name",{ascending:true});
+  if(shops.error){
+    body.innerHTML = '<tr><td colspan="4" style="color:var(--red)">Could not load shops.</td></tr>';
+    return;
+  }
+  const sales = await sb.from("shop_sales").select("shop_id, units").eq("sale_date", todayStr());
+  const map = {};
+  (sales.data || []).forEach(s => { map[s.shop_id] = s.units; });
+  const list = shops.data || [];
+  let done = 0;
+  if(list.length === 0){
+    body.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">No approved shops yet.</td></tr>';
+  } else {
+    body.innerHTML = list.map(s => {
+      const has = Object.prototype.hasOwnProperty.call(map, s.id);
+      if(has) done++;
+      return '<tr class="'+(has?"":"missing")+'"><td>'+escapeHtml(s.shop_name || s.full_name || "-")+'</td>'+
+        '<td>'+escapeHtml(s.ward || "-")+'</td>'+
+        '<td>'+(has ? escapeHtml(map[s.id]) : "--")+'</td>'+
+        '<td>'+(has ? '<span class="pill yes"><i data-lucide="check-circle-2"></i> Yes</span>' : '<span class="pill no"><i data-lucide="alert-triangle"></i> Missing</span>')+'</td></tr>';
+    }).join("");
+  }
+  document.getElementById("shopTotal").textContent = list.length;
+  document.getElementById("shopDone").textContent = done;
+  document.getElementById("shopMissing").textContent = list.length - done;
+  lucide.createIcons();
+}
+/* ---------- Settings ---------- */
+let riskMultiplier = 1.5;
+
+async function loadSettings(){
+  const { data } = await sb.from("settings").select("risk_multiplier").eq("id",1).single();
+  if(data && data.risk_multiplier){
+    riskMultiplier = Number(data.risk_multiplier);
+  }
+  document.getElementById("riskInput").value = riskMultiplier;
+  updateRiskCard(); renderWardButtons(); refreshDeck();
+}
+
+document.getElementById("riskForm").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const msg = document.getElementById("riskMsg");
+  const v = Number(document.getElementById("riskInput").value);
+  if(!(v>=1 && v<=5)){ msg.textContent="Enter a number from 1 to 5."; msg.className="formmsg err"; return; }
+  const { error } = await sb.from("settings").update({ risk_multiplier: v, updated_at: new Date().toISOString() }).eq("id",1);
+  if(error){ msg.textContent = error.message || "Could not save."; msg.className="formmsg err"; return; }
+  riskMultiplier = v;
+  msg.textContent = "Saved. The map and alerts now use "+v+" times baseline."; msg.className="formmsg good";
+  updateRiskCard(); renderWardButtons(); refreshDeck();
+  if(selectedWard) showWard(wards.find(x=>x.id===selectedWard.id),false);
+});
+
+function pwState(){
+  const p = document.getElementById("newPw").value;
+  const p2 = document.getElementById("newPw2").value;
+  return { len:p.length>=8, up:/[A-Z]/.test(p), num:/[0-9]/.test(p), sym:/[^A-Za-z0-9]/.test(p), match:p.length>0 && p===p2 };
+}
+function drawPwChecks(){
+  const s = pwState();
+  document.querySelectorAll("#pwChecks li").forEach(li=>{
+    const ok = s[li.dataset.c];
+    li.className = ok ? "ok" : "";
+    li.textContent = (ok ? "\u2713 " : "\u2022 ") + li.textContent.replace(/^[\u2713\u2022] /,"");
+  });
+  return s;
+}
+document.getElementById("newPw").addEventListener("input", drawPwChecks);
+document.getElementById("newPw2").addEventListener("input", drawPwChecks);
+
+document.getElementById("pwForm").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const msg = document.getElementById("pwMsg");
+  const btn = document.getElementById("pwBtn");
+  const s = drawPwChecks();
+  if(!(s.len && s.up && s.num && s.sym && s.match)){ msg.textContent="Please meet every point in the checklist."; msg.className="formmsg err"; return; }
+  btn.disabled = true;
+  try{
+    const email = currentSession.user.email;
+    const cur = document.getElementById("curPw").value;
+    const chk = await sb.auth.signInWithPassword({ email, password: cur });
+    if(chk.error) throw new Error("Current password is wrong.");
+    const up = await sb.auth.updateUser({ password: document.getElementById("newPw").value });
+    if(up.error) throw up.error;
+    msg.textContent = "Password updated."; msg.className = "formmsg good";
+    document.getElementById("pwForm").reset(); drawPwChecks();
+    toast("Password updated");
+  }catch(err){
+    msg.textContent = err.message || "Could not update password."; msg.className = "formmsg err";
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("logoutBtn2").addEventListener("click", ()=>document.getElementById("logoutBtn").click());
+/* ---------- Users ---------- */
+async function loadUsers(){
+  const body = document.getElementById("userRows");
+  const { data, error } = await sb.from("profiles").select("id, full_name, shop_name, role, email, status").in("role",["official","shop"]).in("status",["approved","blocked"]).order("created_at",{ascending:true});
+  if(error){ body.innerHTML = '<tr><td colspan="5" style="color:var(--red)">Could not load users.</td></tr>'; return; }
+  if(!data || data.length===0){ body.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">No approved users yet.</td></tr>'; return; }
+  body.innerHTML = data.map(u => {
+    const blocked = u.status==="blocked";
+    return '<tr><td>'+escapeHtml(u.shop_name||u.full_name||"-")+'</td><td>'+(u.role==="shop"?"Medical Shop":"Official")+'</td><td>'+escapeHtml(u.email||"")+'</td>'+'<td><span class="pill '+(blocked?"blocked":"approved")+'">'+(blocked?"Blocked":"Active")+'</span></td>'+'<td><div class="acts"><button class="btn ghost" type="button" data-uid="'+escapeHtml(u.id)+'" data-uact="'+(blocked?"unblock":"block")+'">'+(blocked?"Unblock":"Block")+'</button>'+'<button class="btn no" type="button" data-uid="'+escapeHtml(u.id)+'" data-uact="remove">Remove</button></div></td></tr>';
+  }).join("");
+}
+
+document.getElementById("userRows").addEventListener("click", async (e)=>{
+  const b = e.target.closest("button[data-uact]");
+  if(!b) return;
+  const act = b.dataset.uact;
+  if(!confirm("Are you sure you want to "+act+" this user?")) return;
+  const status = act==="block" ? "blocked" : act==="unblock" ? "approved" : "rejected";
+  b.disabled = true;
+  const { error } = await sb.from("profiles").update({ status }).eq("id", b.dataset.uid);
+  if(error){ toast(error.message || "Action failed.", true); b.disabled = false; return; }
+  toast("User "+act+"ed");
+  loadUsers(); loadStats();
+});
+/* ---------- Navigation ---------- */
+document.querySelectorAll(".nav").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    document.querySelectorAll(".nav").forEach(b=>{b.classList.remove("active");b.removeAttribute("aria-current");});
+    btn.classList.add("active");
+    btn.setAttribute("aria-current","page");
+    document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+    document.getElementById(btn.dataset.go).classList.add("active");
+    if(btn.dataset.go==="requests") loadPending();
+    if(btn.dataset.go==="mapSection") startMap();
+    if(btn.dataset.go==="alertsSection") loadAlerts();
+    if(btn.dataset.go==="shopsSection") loadShops();
+    if(btn.dataset.go==="usersSection") loadUsers();
+  });
+});
+document.querySelector(".nav.active").setAttribute("aria-current","page");
+
+/* ---------- Guard + account requests (unchanged logic) ---------- */
+async function guardOperator(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if(!session){window.location.href="./login.html";return false;}
+  const { data:profile, error } = await sb.from("profiles").select("role, status, email").eq("id",session.user.id).single();
+  if(error || !profile || profile.role!=="operator" || profile.status!=="approved"){
+    await sb.auth.signOut();
+    window.location.href="./login.html";
+    return false;
+  }
+  currentSession=session;
+  document.getElementById("who").textContent="Operator: "+profile.email;
+  return true;
+}
+
+async function loadStats(){
+  const pending = await sb.from("profiles").select("id",{count:"exact",head:true}).eq("status","pending");
+  const approved = await sb.from("profiles").select("id",{count:"exact",head:true}).eq("status","approved").neq("role","operator");
+  const p = pending.count ?? 0, a = approved.count ?? 0;
+  countUp(document.getElementById("statPending"), p);
+  countUp(document.getElementById("statApproved"), a);
+  document.getElementById("srSummary").textContent = p+" pending account requests, "+a+" approved users.";
+}
+
+async function loadPending(){
+  const q=document.getElementById("queue");
+  q.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+  const { data, error } = await sb.from("profiles")
+    .select("id, email, username, full_name, role, status, ward, shop_name, license_no, created_at")
+    .eq("status","pending").order("created_at",{ascending:true});
+  if(error){
+    q.innerHTML='<div class="glass empty">Could not load requests.</div>';
+    toast(error.message || "Failed to load pending accounts.", true);
+    return;
+  }
+  if(!data || data.length===0){
+    q.innerHTML='<div class="glass empty"><i data-lucide="inbox"></i><p>No pending requests right now.</p></div>';
+    lucide.createIcons();
+    return;
+  }
+  q.innerHTML=data.map(row=>{
+    const name=row.full_name || row.username || "-";
+    const initials=name.split(" ").map(w=>w[0]||"").join("").slice(0,2).toUpperCase();
+    const isOfficial=row.role==="official";
+    const details=isOfficial
+      ? "Ward: "+escapeHtml(row.ward||"-")
+      : "Shop: "+escapeHtml(row.shop_name||"-")+" | Licence: "+escapeHtml(row.license_no||"-")+" | Ward: "+escapeHtml(row.ward||"-");
+    return `
+    <div class="glass req" data-id="${escapeHtml(row.id)}">
+      <div class="avatar" aria-hidden="true">${escapeHtml(initials)}</div>
+      <div class="info">
+        <strong>${escapeHtml(name)}</strong>
+        <span class="pill pending"><i data-lucide="${isOfficial?"landmark":"pill"}"></i>${isOfficial?"Government Official":"Medical Shop"}</span><br/>
+        <small>${escapeHtml(row.email||"")} (@${escapeHtml(row.username||"")})</small><br/>
+        <small>${details}</small>
+      </div>
+      <div class="row-actions" style="display:flex;gap:8px">
+        <button class="btn ok" type="button" data-act="approve" aria-label="Approve ${escapeHtml(name)}"><i data-lucide="check"></i> Approve</button>
+        <button class="btn no" type="button" data-act="reject" aria-label="Reject ${escapeHtml(name)}"><i data-lucide="x"></i> Reject</button>
+      </div>
+    </div>`;
+  }).join("");
+  lucide.createIcons();
+}
+
+document.getElementById("queue").addEventListener("click", async (e)=>{
+  const btn=e.target.closest("button[data-act]");
+  if(!btn) return;
+  const card=btn.closest(".req");
+  const decision=btn.dataset.act;
+
+  if(btn.dataset.confirm!=="yes"){
+    card.querySelectorAll("button[data-act]").forEach(b=>{b.dataset.confirm="";b.innerHTML=b.dataset.act==="approve"?'<i data-lucide="check"></i> Approve':'<i data-lucide="x"></i> Reject';});
+    btn.dataset.confirm="yes";
+    btn.textContent= decision==="approve" ? "Tap again to approve" : "Tap again to reject";
+    lucide.createIcons();
+    return;
+  }
+
+  const buttons=card.querySelectorAll("button");
+  buttons.forEach(b=>b.disabled=true);
+  try{
+    const res=await fetch(cfg.APPROVE_FUNCTION_URL,{
+      method:"POST",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+currentSession.access_token},
+      body:JSON.stringify({userId:card.dataset.id, action:decision})
+    });
+    const payload=await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(payload.error || payload.message || ("Request failed ("+res.status+")"));
+    toast(decision==="approve" ? "Account approved" : "Account rejected");
+    card.classList.add("out");
+    setTimeout(()=>{loadPending();loadStats();}, reduceMotion?0:300);
+  }catch(err){
+    toast(err.message || "Action failed.", true);
+    buttons.forEach(b=>b.disabled=false);
+  }
+});
+
+document.getElementById("logoutBtn").addEventListener("click", async ()=>{
+  try{ await sb.auth.signOut(); }catch(err){ console.error("Sign out error:",err); }
+  finally{ localStorage.clear(); sessionStorage.clear(); window.location.replace("./login.html"); }
+});
+
+(async ()=>{
+  lucide.createIcons();
+  tickClock(); setInterval(tickClock, 30000);
+  if(await guardOperator()){
+    await loadStats();
+    await loadPending();
+    renderWardButtons();
+    updateRiskCard();
+    loadSettings();
+    fillAlertWards();
+    loadAlerts();
+    fetchLive();
+    setInterval(fetchLive, 20000);
+  }
+})();
+</script>
+</body>
+</html>
