@@ -41,6 +41,11 @@ body{display:block !important}
 .main{width:100%;max-width:none !important;box-sizing:border-box}
 .sec{width:100%;min-height:70vh}
 .sec .card{width:100%;box-sizing:border-box}
+/*fixp*/
+body{padding:0 !important;margin:0 !important}
+.sidebar{position:fixed !important;top:0;left:0;bottom:0;height:100vh;border-radius:0}
+.main{margin-left:240px;padding:28px 32px 40px}
+@media(max-width:800px){.sidebar{position:static !important;height:auto}.main{margin-left:0}}
 </style>
 </head>
 <body>
