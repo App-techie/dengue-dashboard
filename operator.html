@@ -545,18 +545,24 @@ function fillAlertWards(){
   document.getElementById("alertWard").innerHTML = wards.map(w=>'<option value="'+w.id+'">'+escapeHtml(w.name)+'</option>').join("");
 }
 
-function proofCell(a){
+function proofCell(a){ /*proofui*/
   if(!a.proof_path) return '<span style="color:var(--muted)">'+(a.handled?"No photo":"Pending")+'</span>';
   const st = a.verified || "pending";
-  const km = (a.proof_distance_m===null || a.proof_distance_m===undefined) ? "" : (" · "+a.proof_distance_m+" m from centre");
-  const bs = 'class="btn" type="button" style="width:auto;margin:6px 6px 0 0;padding:6px 12px"';
-  let h = '<div>'+escapeHtml(st+km)+'</div>';
-  h += '<button '+bs+' data-view="'+escapeHtml(a.proof_path)+'">View photo</button>';
+  const km = (a.proof_distance_m===null || a.proof_distance_m===undefined) ? "" : (a.proof_distance_m+" m from centre");
+  const base = 'type="button" style="display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;margin:0;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;width:auto;';
+  const ghost = base + 'background:transparent;border:1px solid var(--line);color:var(--text)"';
+  const green = base + 'background:rgba(52,211,153,.15);border:1px solid rgba(52,211,153,.6);color:#34d399"';
+  const red = base + 'background:rgba(248,113,113,.15);border:1px solid rgba(248,113,113,.6);color:#f87171"';
+  const col = st==="verified" ? "#34d399" : (st==="rejected" ? "#f87171" : "#fbbf24");
+  let h = '<div style="min-width:220px"><div style="color:'+col+';font-weight:700;margin-bottom:4px">'+escapeHtml(st)+'</div>';
+  if(km) h += '<div style="color:var(--muted);font-size:13px;margin-bottom:10px">'+escapeHtml(km)+'</div>';
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap">';
+  h += '<button '+ghost+' data-view="'+escapeHtml(a.proof_path)+'">View photo</button>';
   if(st==="pending" || st==="outside ward"){
-    h += '<button '+bs+' data-verdict="verified" data-aid="'+escapeHtml(String(a.id))+'">Verify</button>';
-    h += '<button '+bs+' data-verdict="rejected" data-aid="'+escapeHtml(String(a.id))+'">Reject</button>';
+    h += '<button '+green+' data-verdict="verified" data-aid="'+escapeHtml(String(a.id))+'">Verify</button>';
+    h += '<button '+red+' data-verdict="rejected" data-aid="'+escapeHtml(String(a.id))+'">Reject</button>';
   }
-  return h;
+  return h + '</div></div>';
 }
 
 document.addEventListener("click", async function(e){
