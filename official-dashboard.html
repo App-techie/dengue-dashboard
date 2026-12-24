@@ -317,5 +317,26 @@ document.getElementById("logoutBtn").addEventListener("click", async ()=>{
 });
 init();
 </script>
+<script>
+(function(){
+  let totals = [];
+  function apply(w){
+    const area = String(w.name.split("-")[1] || "").trim().toLowerCase();
+    const rows = totals.filter(r => area && String(r.ward || "").toLowerCase().includes(area));
+    if(rows.length) w.med = rows.reduce((s,r) => s + Number(r.units), 0);
+  }
+  const original = getRisk;
+  getRisk = function(w){ apply(w); return original(w); };
+  async function load(){
+    const { data, error } = await sb.rpc("ward_sales_today");
+    if(error) return;
+    totals = data || [];
+    wards.forEach(apply);
+    if(typeof ward !== "undefined" && ward && typeof render === "function") render();
+  }
+  setTimeout(load, 1500);
+  setInterval(load, 20000);
+})();
+</script>
 </body>
 </html>
