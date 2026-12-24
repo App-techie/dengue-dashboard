@@ -562,6 +562,7 @@ function proofCell(a){ /*proofui*/
     h += '<button '+green+' data-verdict="verified" data-aid="'+escapeHtml(String(a.id))+'">Verify</button>';
     h += '<button '+red+' data-verdict="rejected" data-aid="'+escapeHtml(String(a.id))+'">Reject</button>';
   }
+  if(st==="verified" || st==="rejected"){ h += '<button '+ghost+' data-verdict="pending" data-aid="'+escapeHtml(String(a.id))+'">Undo</button>'; }
   return h + '</div></div>';
 }
 
@@ -576,7 +577,14 @@ document.addEventListener("click", async function(e){
   const d = e.target.closest("[data-verdict]");
   if(d){
     let patch;
-    if(d.dataset.verdict === "verified"){ patch = { verified:"verified", reject_reason:null }; }
+    if(d.dataset.verdict === "verified"){
+      if(!window.confirm("Mark this proof as verified?")) return;
+      patch = { verified:"verified", reject_reason:null };
+    }
+    else if(d.dataset.verdict === "pending"){
+      if(!window.confirm("Undo the decision and send it back to pending?")) return;
+      patch = { verified:"pending", handled:true, reject_reason:null };
+    }
     else {
       const why = window.prompt("Reason for rejecting (the officer will see this):", "");
       if(why === null) return;
