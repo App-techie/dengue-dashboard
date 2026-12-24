@@ -227,7 +227,7 @@ button{font-family:Inter}
 <div class="glass tablewrap">
 <table class="log">
 <caption class="sr">Alert log</caption>
-<thead><tr><th scope="col">Time</th><th scope="col">Ward</th><th scope="col">Type</th><th scope="col">Message</th></tr></thead>
+<thead><tr><th scope="col">Time</th><th scope="col">Ward</th><th scope="col">Type</th><th scope="col">Message</th><th scope="col">Proof</th></tr></thead>
 <tbody id="alertRows"><tr><td colspan="4" style="color:var(--muted)">Loading...</td></tr></tbody>
 </table>
 </div>
@@ -545,9 +545,41 @@ function fillAlertWards(){
   document.getElementById("alertWard").innerHTML = wards.map(w=>'<option value="'+w.id+'">'+escapeHtml(w.name)+'</option>').join("");
 }
 
+function proofCell(a){
+  if(!a.proof_path) return '<span style="color:var(--muted)">'+(a.handled?"No photo":"Pending")+'</span>';
+  const st = a.verified || "pending";
+  const km = (a.proof_distance_m===null || a.proof_distance_m===undefined) ? "" : (" · "+a.proof_distance_m+" m from centre");
+  const bs = 'class="btn" type="button" style="width:auto;margin:6px 6px 0 0;padding:6px 12px"';
+  let h = '<div>'+escapeHtml(st+km)+'</div>';
+  h += '<button '+bs+' data-view="'+escapeHtml(a.proof_path)+'">View photo</button>';
+  if(st==="pending" || st==="outside ward"){
+    h += '<button '+bs+' data-verdict="verified" data-aid="'+escapeHtml(String(a.id))+'">Verify</button>';
+    h += '<button '+bs+' data-verdict="rejected" data-aid="'+escapeHtml(String(a.id))+'">Reject</button>';
+  }
+  return h;
+}
+
+document.addEventListener("click", async function(e){
+  const v = e.target.closest("[data-view]");
+  if(v){
+    const r = await sb.storage.from("alert-proofs").createSignedUrl(v.dataset.view, 300);
+    if(r.error){ toast("Could not open photo.", true); return; }
+    window.open(r.data.signedUrl, "_blank");
+    return;
+  }
+  const d = e.target.closest("[data-verdict]");
+  if(d){
+    const patch = d.dataset.verdict === "verified" ? { verified:"verified" } : { verified:"rejected", handled:false };
+    const { error } = await sb.from("alerts").update(patch).eq("id", d.dataset.aid);
+    if(error){ toast(error.message || "Update failed.", true); return; }
+    toast("Marked " + d.dataset.verdict);
+    loadAlerts();
+  }
+});
+
 async function loadAlerts(){
   const body=document.getElementById("alertRows");
-  const { data, error } = await sb.from("alerts").select("id, ward_name, level, message, is_test, created_at").order("created_at",{ascending:false}).limit(50);
+  const { data, error } = await sb.from("alerts").select("id, ward_name, level, message, is_test, created_at, handled, verified, proof_path, proof_distance_m").order("created_at",{ascending:false}).limit(50);
   if(error){
     body.innerHTML='<tr><td colspan="4">Could not load alerts.</td></tr>';
     toast(error.message || "Failed to load alerts.", true);
@@ -560,7 +592,7 @@ async function loadAlerts(){
     body.innerHTML='<tr><td colspan="4" style="color:var(--muted)">No alerts yet.</td></tr>';
     return;
   }
-  body.innerHTML=data.map(a=>'<tr><td>'+escapeHtml(new Date(a.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}))+'</td><td>'+escapeHtml(a.ward_name)+'</td><td><span class="pill '+(a.is_test?"demo":"high")+'">'+(a.is_test?"Test":"Real")+'</span></td><td>'+escapeHtml(a.message)+'</td></tr>').join("");
+  body.innerHTML=data.map(a=>'<tr><td>'+escapeHtml(new Date(a.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}))+'</td><td>'+escapeHtml(a.ward_name)+'</td><td><span class="pill '+(a.is_test?"demo":"high")+'">'+(a.is_test?"Test":"Real")+'</span></td><td>'+escapeHtml(a.message)+'</td><td>'+proofCell(a)+'</td></tr>').join("");
 }
 
 async function autoAlerts(){
