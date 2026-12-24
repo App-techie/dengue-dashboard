@@ -571,7 +571,7 @@ async function autoAlerts(){
     const done = new Set((today||[]).map(a=>a.ward_name));
     for(const w of wards){
       const r = getRisk(w);
-      if(r.level !== "High" || done.has(w.name)) continue;
+      if(!w.isLive || r.level !== "High" || done.has(w.name)) continue;
       const { error } = await sb.from("alerts").insert({
         ward_name: w.name, level: "High", message: ALERT_MSG, is_test: false,
         buzz: Number(w.buzz), sales: Number(w.med), action: r.action || "Send fogging team and alert local residents."
