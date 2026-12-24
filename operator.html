@@ -161,6 +161,7 @@ button{font-family:Inter}
 <button class="nav active" data-go="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
 <button class="nav" data-go="mapSection"><i data-lucide="map"></i><span>Live map</span></button>
 <button class="nav" data-go="alertsSection"><i data-lucide="bell"></i><span>Alerts</span></button>
+<button class="nav" data-go="deviceSection"><i data-lucide="cpu"></i><span>Device health</span></button>
 <button class="nav" data-go="shopsSection"><i data-lucide="pill"></i><span>Medical shops</span></button>
 <button class="nav" data-go="settingsSection"><i data-lucide="settings"></i><span>Settings</span></button>
 <button class="nav" data-go="usersSection"><i data-lucide="users"></i><span>Users</span></button>
@@ -233,6 +234,11 @@ button{font-family:Inter}
 </div>
 </section>
 
+<section id="deviceSection" class="section">
+<h1 class="page-title">Device health</h1>
+<p class="sub">Ward 1 sensor box, checked every 30 seconds.</p>
+<div class="glass" id="devHealth" style="padding:20px;border-radius:16px">Checking...</div>
+</section>
 <section id="shopsSection" class="section">
 <h1 class="page-title">Medical shops</h1>
 <p class="sub">Approved shops and today's fever-medicine sales.</p>
@@ -961,24 +967,23 @@ document.getElementById("logoutBtn").addEventListener("click", async ()=>{
 </script>
 <script>
 (function(){
-  const box = document.createElement("div");
-  box.id = "devHealth";
-  box.style.cssText = "margin:12px 0;padding:12px 16px;border:1px solid var(--line);border-radius:12px";
-  box.textContent = "Ward 1 device: checking...";
-  document.getElementById(document.querySelector(".nav").dataset.go).appendChild(box);
+  const box = document.getElementById("devHealth");
   async function check(){
     try{
       const res = await fetch(THINGSPEAK_URL, {cache:"no-store"});
       if(!res.ok) throw new Error();
       const feeds = (await res.json()).feeds || [];
       const last = feeds[feeds.length - 1];
-      if(!last){ box.textContent = "Ward 1 device: no data received yet"; return; }
-      const mins = Math.floor((Date.now() - new Date(last.created_at)) / 60000);
-      const ago = mins < 60 ? mins + " min ago" : mins < 1440 ? Math.floor(mins/60) + " h ago" : Math.floor(mins/1440) + " day(s) ago";
+      if(!last){ box.innerHTML = '<strong style="color:#f87171">No data received yet</strong><p>Power on the box and check its Wi-Fi.</p>'; return; }
+      const mins = Math.max(0, Math.floor((Date.now() - new Date(last.created_at)) / 60000));
       const on = mins < 5;
-      box.style.borderColor = on ? "#34d399" : "#f87171";
-      box.innerHTML = '<strong style="color:' + (on ? "#34d399" : "#f87171") + '">Ward 1 device: ' + (on ? "Online" : "Offline") + '</strong> · last data ' + ago;
-    }catch(e){ box.textContent = "Ward 1 device: could not check"; }
+      const when = new Date(last.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
+      const buzz = (last.field1 === null || last.field1 === undefined || last.field1 === "") ? "--" : Number(last.field1);
+      box.innerHTML = '<h2 style="color:' + (on ? "#34d399" : "#f87171") + '">' + (on ? "Online" : "Offline") + '</h2>'
+        + '<p>Last data: ' + when + ' (' + mins + ' min ago)</p>'
+        + '<p>Latest buzz count: ' + buzz + '</p>'
+        + '<p>Recent readings received: ' + feeds.length + '</p>';
+    }catch(e){ box.textContent = "Could not check the device."; }
   }
   check();
   setInterval(check, 30000);
