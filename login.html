@@ -62,6 +62,7 @@
           </div>
 
           <button id="loginBtn" class="btn" type="submit">Sign In</button>
+<button id="forgotBtn" type="button" style="background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;margin-top:12px">Forgot password?</button>
           <div id="statusBox" class="status" aria-live="polite"></div>
         </form>
 
@@ -262,5 +263,19 @@ let turnstileToken = "";
       }
     });
   </script>
+<script>
+document.getElementById("forgotBtn").addEventListener("click", async function(){
+  const email = document.getElementById("email").value.trim();
+  if(!email) return showMsg(statusBox, "Type your email above, then press Forgot password.", true);
+  if(cfg.TURNSTILE_SITE_KEY && !turnstileToken) return showMsg(statusBox, "Please complete the Turnstile verification.", true);
+  this.disabled = true;
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: new URL("reset-password.html", location.href).href, captchaToken: turnstileToken });
+  this.disabled = false;
+  turnstileToken = "";
+  if(window.turnstile) window.turnstile.reset("#turnstileWidget");
+  if(error) return showMsg(statusBox, error.message, true);
+  showMsg(statusBox, "If that email has an account, a reset link is on its way. Check Spam too.");
+});
+</script>
 </body>
 </html>
