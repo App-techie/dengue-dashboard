@@ -573,7 +573,7 @@ async function autoAlerts(){
       const r = getRisk(w);
       if(!w.isLive || r.level !== "High" || done.has(w.name)) continue;
       const { error } = await sb.from("alerts").insert({
-        ward_name: w.name, level: "High", message: ALERT_MSG, is_test: false,
+        ward_name: w.name, level: "High", message: w.name + ": High risk. Buzz " + Number(w.buzz) + ", Sales " + Number(w.med) + ". Send fogging team.", is_test: false,
         buzz: Number(w.buzz), sales: Number(w.med), action: r.action || "Send fogging team and alert local residents."
       });
       if(!error){ done.add(w.name); toast("High risk alert logged for "+w.name); }
