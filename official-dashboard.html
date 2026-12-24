@@ -22,19 +22,54 @@
 .kv small{display:block;color:var(--muted);font-size:14px}
 .kv strong{font:700 28px "Space Grotesk",sans-serif}
 .action{margin-top:18px;padding:14px;border-radius:12px;background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.35)}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:240px;flex:none;padding:22px 14px;border-right:1px solid var(--line);background:rgba(8,14,26,.7);backdrop-filter:blur(12px);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px}
+.brand{font:700 18px "Space Grotesk",sans-serif;padding:6px 12px 20px}
+.nav{display:block;width:100%;text-align:left;padding:12px 14px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-size:16px;cursor:pointer}
+.nav:hover{background:rgba(255,255,255,.06);color:var(--text)}
+.nav.active{background:rgba(45,212,191,.12);color:var(--text)}
+.spacer{flex:1}
+.sidebar .btn{width:100%;margin:0}
+.main{flex:1;min-width:0;padding:28px 32px 40px;max-width:1100px}
+.sec{display:none}
+.sec.active{display:block}
+@media(max-width:800px){.layout{flex-direction:column}.sidebar{position:static;width:100%;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}.spacer{display:none}.brand{width:100%;padding-bottom:8px}.nav{width:auto}.sidebar .btn{width:auto}.main{padding:20px 16px 40px}}
 </style>
 </head>
 <body>
-<main class="wrap">
-<div class="top">
-<div><h1>Official Dashboard</h1><div class="muted" id="who">Checking session...</div></div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand">Dengue Early Warning</div>
+<button class="nav active" data-go="secOverview" type="button">Overview</button>
+<button class="nav" data-go="secMap" type="button">Ward map</button>
+<button class="nav" data-go="secAlerts" type="button">Alerts</button>
+<div class="spacer"></div>
 <button id="logoutBtn" class="btn ghost" type="button">Sign Out</button>
-</div>
+</aside>
+<main class="main">
+<div class="top"><div><h1>Official Dashboard</h1><div class="muted" id="who">Checking session...</div></div></div>
+<section id="secOverview" class="sec active">
 <div class="glass card" id="card"><p class="muted">Loading your ward...</p></div>
-<div class="glass card" id="mapCard"><h2 style="font-size:22px;margin-bottom:10px">Ward map</h2><div id="wardMap" style="height:320px;border-radius:14px"></div></div>
+</section>
+<section id="secMap" class="sec">
+<div class="glass card" id="mapCard"><h2 style="font-size:22px;margin-bottom:10px">Ward map</h2><div id="wardMap" style="height:460px;border-radius:14px"></div></div>
+</section>
+<section id="secAlerts" class="sec">
 <div class="glass card" id="alertCard"><h2 style="font-size:22px;margin-bottom:10px">Alerts for your ward</h2><div id="alertList"><p class="muted">Loading alerts...</p></div></div>
+</section>
 <p class="muted" id="note"></p>
-</main>
+<script>
+document.querySelectorAll(".nav").forEach(function(b){
+  b.addEventListener("click", function(){
+    document.querySelectorAll(".nav").forEach(function(x){ x.classList.remove("active"); });
+    b.classList.add("active");
+    document.querySelectorAll(".sec").forEach(function(s){ s.classList.remove("active"); });
+    document.getElementById(b.dataset.go).classList.add("active");
+    if(b.dataset.go === "secMap" && window.wardMap){ setTimeout(function(){ wardMap.invalidateSize(); }, 60); }
+  });
+});
+</script>
+</main></div>
 
 <script src="./config.js"></script>
 <script>
