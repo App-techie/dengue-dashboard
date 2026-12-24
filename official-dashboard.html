@@ -29,6 +29,7 @@
 <button id="logoutBtn" class="btn ghost" type="button">Sign Out</button>
 </div>
 <div class="glass card" id="card"><p class="muted">Loading your ward...</p></div>
+<div class="glass card" id="alertCard"><h2 style="font-size:22px;margin-bottom:10px">Alerts for your ward</h2><div id="alertList"><p class="muted">Loading alerts...</p></div></div>
 <p class="muted" id="note"></p>
 </main>
 
@@ -100,6 +101,18 @@ async function fetchLive(){
   render();
 }
 
+async function loadAlerts(){
+  const box = document.getElementById("alertList");
+  const { data, error } = await sb.from("alerts").select("ward_name, level, message, is_test, created_at, buzz, sales, action").order("created_at",{ascending:false}).limit(10);
+  if(error){ box.innerHTML = '<p class="muted">Could not load alerts.</p>'; return; }
+  if(!data || !data.length){ box.innerHTML = '<p class="muted">No alerts for your ward. All clear.</p>'; return; }
+  box.innerHTML = data.map(function(a){
+    var when = new Date(a.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
+    var nums = (a.buzz!==null && a.sales!==null) ? " | Buzz "+esc(a.buzz)+", Sales "+esc(a.sales) : "";
+    return '<div class="action" style="margin-top:10px"><strong>'+esc(a.level)+' risk'+(a.is_test?" (test)":"")+'</strong> <span class="muted">'+esc(when)+nums+'</span><br/>'+esc(a.message)+(a.action?'<br/><strong>Action:</strong> '+esc(a.action):'')+'</div>';
+  }).join("");
+}
+
 async function init(){
   const { data:{ session } } = await sb.auth.getSession();
   if(!session){ window.location.href="./login.html"; return; }
@@ -112,6 +125,7 @@ async function init(){
   const s=await sb.from("settings").select("risk_multiplier").eq("id",1).single();
   if(s.data&&s.data.risk_multiplier) mult=Number(s.data.risk_multiplier);
   ward=findWard(p.ward);
+  loadAlerts();
   render();
   if(ward&&ward.isLive){ fetchLive(); setInterval(fetchLive,20000); }
 }
