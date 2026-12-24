@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Official Dashboard - Dengue Early Warning</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <link rel="stylesheet" href="./theme.css" />
 <style>
 .wrap{max-width:760px;margin:0 auto}
@@ -29,6 +31,7 @@
 <button id="logoutBtn" class="btn ghost" type="button">Sign Out</button>
 </div>
 <div class="glass card" id="card"><p class="muted">Loading your ward...</p></div>
+<div class="glass card" id="mapCard"><h2 style="font-size:22px;margin-bottom:10px">Ward map</h2><div id="wardMap" style="height:320px;border-radius:14px"></div></div>
 <div class="glass card" id="alertCard"><h2 style="font-size:22px;margin-bottom:10px">Alerts for your ward</h2><div id="alertList"><p class="muted">Loading alerts...</p></div></div>
 <p class="muted" id="note"></p>
 </main>
@@ -78,6 +81,20 @@ function latest(feeds, f){
   return null;
 }
 
+var wardMap, wardMarker;
+function showMap(r){
+  const C = {1:[13.0694,80.1948],2:[13.0850,80.2101],3:[13.0418,80.2341],4:[13.0012,80.2565],5:[12.9815,80.2180],6:[13.0368,80.2676]};
+  const c = C[ward.id];
+  if(!c || !window.L) return;
+  const col = r.level==="High" ? "#ef4444" : (r.level==="Medium" ? "#f59e0b" : "#22c55e");
+  if(!wardMap){
+    wardMap = L.map("wardMap").setView(c, 14);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}).addTo(wardMap);
+  }
+  if(wardMarker) wardMarker.remove();
+  wardMarker = L.circle(c, {radius:900, color:col, fillColor:col, fillOpacity:0.35}).addTo(wardMap).bindTooltip(ward.name);
+}
+
 function render(){
   const card=document.getElementById("card");
   if(!ward){
@@ -86,7 +103,8 @@ function render(){
   }
   const r=getRisk(ward);
   card.innerHTML=
-    '<h2 style="font-size:24px;margin-bottom:12px">'+esc(ward.name)+'</h2>'+'<span class="risk '+r.level+'">'+r.level+' risk</span><span class="tag">'+(ward.isLive?"Live":"Demo data")+'</span>'+'<div class="kv">'+'<div><small>Buzz count</small><strong>'+esc(fmt(ward.buzz))+'</strong></div>'+'<div><small>Medicine sales</small><strong>'+esc(fmt(ward.med))+'</strong></div>'+'<div><small>Temperature</small><strong>'+esc(fmt(ward.temp))+(ward.temp!==null?" °C":"")+'</strong></div>'+'<div><small>Humidity</small><strong>'+esc(fmt(ward.hum))+(ward.hum!==null?" %":"")+'</strong></div>'+'<div><small>Rain</small><strong>'+esc(fmt(ward.rain))+(ward.rain!==null?" %":"")+'</strong></div>'+'</div>'+'<div class="action"><strong>Recommended action:</strong> '+esc(r.action)+'</div>';
+    '<h2 style="font-size:24px;margin-bottom:12px">'+esc(ward.name)+'</h2>'+'<span class="risk '+r.level+'">'+r.level+' risk</span>'+'<div class="kv">'+'<div><small>Buzz count</small><strong>'+esc(fmt(ward.buzz))+'</strong></div>'+'<div><small>Medicine sales</small><strong>'+esc(fmt(ward.med))+'</strong></div>'+'<div><small>Temperature</small><strong>'+esc(fmt(ward.temp))+(ward.temp!==null?" °C":"")+'</strong></div>'+'<div><small>Humidity</small><strong>'+esc(fmt(ward.hum))+(ward.hum!==null?" %":"")+'</strong></div>'+'<div><small>Rain</small><strong>'+esc(fmt(ward.rain))+(ward.rain!==null?" %":"")+'</strong></div>'+'</div>'+'<div class="action"><strong>Recommended action:</strong> '+esc(r.action)+'</div>';
+  showMap(r);
 }
 
 async function fetchLive(){
