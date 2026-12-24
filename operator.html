@@ -575,7 +575,13 @@ document.addEventListener("click", async function(e){
   }
   const d = e.target.closest("[data-verdict]");
   if(d){
-    const patch = d.dataset.verdict === "verified" ? { verified:"verified" } : { verified:"rejected", handled:false };
+    let patch;
+    if(d.dataset.verdict === "verified"){ patch = { verified:"verified", reject_reason:null }; }
+    else {
+      const why = window.prompt("Reason for rejecting (the officer will see this):", "");
+      if(why === null) return;
+      patch = { verified:"rejected", handled:false, reject_reason:(why.trim() || "No reason given") };
+    }
     const { error } = await sb.from("alerts").update(patch).eq("id", d.dataset.aid);
     if(error){ toast(error.message || "Update failed.", true); return; }
     toast("Marked " + d.dataset.verdict);

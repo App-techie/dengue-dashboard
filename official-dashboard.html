@@ -174,13 +174,13 @@ async function fetchLive(){
 
 async function loadAlerts(){
   const box = document.getElementById("alertList");
-  const { data, error } = await sb.from("alerts").select("id, ward_name, level, message, is_test, created_at, buzz, sales, action, handled, handled_at, verified").order("created_at",{ascending:false}).limit(10);
+  const { data, error } = await sb.from("alerts").select("id, ward_name, level, message, is_test, created_at, buzz, sales, action, handled, handled_at, verified, reject_reason").order("created_at",{ascending:false}).limit(10);
   if(error){ box.innerHTML = '<p class="muted">Could not load alerts.</p>'; return; }
   if(!data || !data.length){ box.innerHTML = '<p class="muted">No alerts for your ward. All clear.</p>'; return; }
   box.innerHTML = data.map(function(a){
     var when = new Date(a.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
     var nums = (a.buzz!==null && a.sales!==null) ? " | Buzz "+esc(a.buzz)+", Sales "+esc(a.sales) : "";
-    return '<div class="action" style="margin-top:10px"><strong>'+esc(a.level)+' risk'+(a.is_test?" (test)":"")+'</strong> <span class="muted">'+esc(when)+nums+'</span><br/>'+esc(a.message)+(a.action?'<br/><strong>Action:</strong> '+esc(a.action):'')+'<div style="margin-top:10px">'+(a.handled?'<span class="muted">Handled ('+esc(a.verified||"pending")+') '+esc(new Date(a.handled_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}))+'</span>':'<button class="btn" type="button" data-proof="'+esc(a.id)+'" style="width:auto;margin:0;padding:8px 14px">Mark as handled</button>')+'</div></div>';
+    return '<div class="action" style="margin-top:10px"><strong>'+esc(a.level)+' risk'+(a.is_test?" (test)":"")+'</strong> <span class="muted">'+esc(when)+nums+'</span><br/>'+esc(a.message)+(a.action?'<br/><strong>Action:</strong> '+esc(a.action):'')+(a.verified==="rejected" && !a.handled ? '<div style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4)"><strong>Proof rejected:</strong> '+esc(a.reject_reason||"No reason given")+'</div>' : '')+'<div style="margin-top:10px">'+(a.handled?'<span class="muted">Handled ('+esc(a.verified||"pending")+') '+esc(new Date(a.handled_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}))+'</span>':'<button class="btn" type="button" data-proof="'+esc(a.id)+'" style="width:auto;margin:0;padding:8px 14px">Mark as handled</button>')+'</div></div>';
   }).join("");
 }
 
