@@ -176,7 +176,7 @@ function render(){
   }
   const r=getRisk(ward);
   card.innerHTML=
-    '<h2 style="font-size:24px;margin-bottom:12px">'+esc(ward.name)+'</h2>'+'<span class="risk '+r.level+'">'+r.level+' risk</span>'+'<div class="kv">'+'<div><small>Buzz count</small><strong>'+esc(fmt(ward.buzz))+'</strong></div>'+'<div><small>Medicine sales</small><strong>'+esc(fmt(ward.med))+'</strong></div>'+'<div><small>Temperature</small><strong>'+esc(fmt(ward.temp))+(ward.temp!==null?" °C":"")+'</strong></div>'+'<div><small>Humidity</small><strong>'+esc(fmt(ward.hum))+(ward.hum!==null?" %":"")+'</strong></div>'+'<div><small>Rain</small><strong>'+esc(fmt(ward.rain))+(ward.rain!==null?" %":"")+'</strong></div>'+'</div>'+'<div class="action"><strong>Recommended action:</strong> '+esc(r.action)+'</div>';
+    '<h2 style="font-size:24px;margin-bottom:12px">'+esc(ward.name)+'</h2>'+'<span class="risk '+r.level+'">'+r.level+' risk</span>'+'<div class="kv">'+'<div><small>Buzz count</small><strong>'+esc(fmt(ward.buzz))+'</strong></div>'+'<div><small>Medicine sales</small><strong>'+esc(fmt(ward.med))+'</strong></div>'+'<div><small>Temperature</small><strong>'+esc(fmt(ward.temp))+(ward.temp!==null?" °C":"")+'</strong></div>'+'<div><small>Humidity</small><strong>'+esc(fmt(ward.hum))+(ward.hum!==null?" %":"")+'</strong></div>'+'<div><small>Chance of rain</small><strong>'+esc(fmt(ward.rain))+(ward.rain!==null?" %":"")+'</strong></div>'+'</div>'+'<div class="action"><strong>Recommended action:</strong> '+esc(r.action)+'</div>';
   showMap(r);
 }
 
