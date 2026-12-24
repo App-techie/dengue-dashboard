@@ -563,6 +563,7 @@ function proofCell(a){ /*proofui*/
     h += '<button '+red+' data-verdict="rejected" data-aid="'+escapeHtml(String(a.id))+'">Reject</button>';
   }
   if(st==="verified" || st==="rejected"){ h += '<button '+ghost+' data-verdict="pending" data-aid="'+escapeHtml(String(a.id))+'">Undo</button>'; }
+  if(st==="verified" || st==="rejected"){ h += '<button '+ghost+' data-verdict="pending" data-aid="'+escapeHtml(String(a.id))+'">Undo</button>'; }
   return h + '</div></div>';
 }
 
