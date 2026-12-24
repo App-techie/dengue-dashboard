@@ -494,52 +494,12 @@
     <!-- Hero Headline -->
     <section class="hero-head">
       <h1>Dengue Early Warning System</h1>
-      <p>Mosquito buzz + medical shop sales. The alarm rings only when both rise.</p>
+      <p>Live ward-level dengue risk for Chennai.</p>
       <p class="sr-only" id="srSummary" aria-live="polite">Loading ward risk summary.</p>
     </section>
 
     <!-- 5 Stat Cards -->
-    <section class="stats-grid" aria-label="Live sensor and sales readings">
-      <article class="glass stat-card">
-        <div class="stat-top">
-          <span>Buzz Count</span>
-          <span class="stat-icon" aria-hidden="true"><i data-lucide="radio" width="17" height="17"></i></span>
-        </div>
-        <div class="stat-value" id="val-buzz">--</div>
-      </article>
-
-      <article class="glass stat-card">
-        <div class="stat-top">
-          <span>Temperature</span>
-          <span class="stat-icon" aria-hidden="true"><i data-lucide="thermometer" width="17" height="17"></i></span>
-        </div>
-        <div class="stat-value"><span id="val-temp">--</span><span class="stat-unit">°C</span></div>
-      </article>
-
-      <article class="glass stat-card">
-        <div class="stat-top">
-          <span>Humidity</span>
-          <span class="stat-icon" aria-hidden="true"><i data-lucide="droplets" width="17" height="17"></i></span>
-        </div>
-        <div class="stat-value"><span id="val-hum">--</span><span class="stat-unit">%</span></div>
-      </article>
-
-      <article class="glass stat-card">
-        <div class="stat-top">
-          <span>Rain</span>
-          <span class="stat-icon" aria-hidden="true"><i data-lucide="cloud-rain" width="17" height="17"></i></span>
-        </div>
-        <div class="stat-value"><span id="val-rain">--</span><span class="stat-unit">%</span></div>
-      </article>
-
-      <article class="glass stat-card">
-        <div class="stat-top">
-          <span>Medicine Sales</span>
-          <span class="stat-icon" aria-hidden="true"><i data-lucide="pill" width="17" height="17"></i></span>
-        </div>
-        <div class="stat-value" id="val-med">--</div>
-      </article>
-    </section>
+    <div hidden aria-hidden="true"><span id="val-buzz"></span><span id="val-temp"></span><span id="val-hum"></span><span id="val-rain"></span><span id="val-med"></span></div>
 
     <!-- 3D Map + Side Panel -->
     <section class="workspace" aria-label="3D Chennai risk map and ward list">
@@ -557,13 +517,7 @@
               <i data-lucide="x" width="16" height="16" aria-hidden="true"></i>
             </button>
           </div>
-          <div class="detail-grid">
-            <div class="detail-kv"><span>Buzz Count</span><strong id="dBuzz">--</strong></div>
-            <div class="detail-kv"><span>Medicine Sales</span><strong id="dMed">--</strong></div>
-            <div class="detail-kv"><span>Temperature</span><strong id="dTemp">--</strong></div>
-            <div class="detail-kv"><span>Humidity</span><strong id="dHum">--</strong></div>
-            <div class="detail-kv" style="grid-column: span 2;"><span>Rain</span><strong id="dRain">--</strong></div>
-          </div>
+          <div hidden aria-hidden="true"><span id="dBuzz"></span><span id="dMed"></span><span id="dTemp"></span><span id="dHum"></span><span id="dRain"></span></div>
           <div class="detail-action" id="dAction">--</div>
         </div>
 
@@ -597,7 +551,7 @@
     </section>
 
     <!-- Chart.js Panel -->
-    <section class="glass chart-panel" aria-label="Historical trend chart">
+    <section class="glass chart-panel" aria-label="Historical trend chart" hidden style="display:none">
       <div class="panel-title">
         <span>Last 50 Readings: Buzz Count vs. Medicine Sales</span>
         <span class="tag tag-live">Live Feed</span>
@@ -608,7 +562,7 @@
     </section>
 
     <!-- How It Works Strip -->
-    <section class="how-strip" aria-label="How the early warning system works">
+    <section class="how-strip" aria-label="How the early warning system works" hidden style="display:none">
       <article class="glass how-card">
         <div class="how-num" aria-hidden="true"><i data-lucide="mic" width="20" height="20"></i></div>
         <div>
@@ -812,7 +766,6 @@
                 </span>
               </div>
               <div class="ward-meta">
-                <span>Buzz: <strong>${fmt(w.buzz)}</strong> · Sales: <strong>${fmt(w.med)}</strong></span>
                 <span class="tag ${w.isLive ? "tag-live" : "tag-demo"}">${w.isLive ? "Live" : "Demo data"}</span>
               </div>
             </button>
