@@ -338,5 +338,32 @@ init();
   setInterval(load, 20000);
 })();
 </script>
+<script>
+(function(){
+  const C = {1:[13.0694,80.1948],2:[13.0850,80.2101],3:[13.0418,80.2341],4:[13.0012,80.2565],5:[12.9815,80.2180],6:[13.0368,80.2676]};
+  const ids = Object.keys(C);
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + ids.map(i => C[i][0]).join(",") + "&longitude=" + ids.map(i => C[i][1]).join(",") + "&current=temperature_2m,relative_humidity_2m&hourly=precipitation_probability&forecast_hours=1&timezone=Asia%2FKolkata";
+  const wx = {};
+  function apply(w){ const x = wx[w.id]; if(x){ w.temp = x.temp; w.hum = x.hum; w.rain = x.rain; } }
+  const original = getRisk;
+  getRisk = function(w){ apply(w); return original(w); };
+  async function load(){
+    try{
+      const res = await fetch(url);
+      if(!res.ok) return;
+      const list = await res.json();
+      ids.forEach((id,i) => { const d = list[i]; wx[id] = { temp: d.current.temperature_2m, hum: d.current.relative_humidity_2m, rain: d.hourly.precipitation_probability[0] }; });
+      wards.forEach(apply);
+      if(typeof ward !== "undefined" && ward && typeof render === "function") render();
+    }catch(e){}
+  }
+  const credit = document.createElement("div");
+  credit.style.cssText = "font-size:12px;opacity:.6;padding:8px 16px;text-align:right";
+  credit.innerHTML = 'Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Open-Meteo.com</a>';
+  (document.querySelector(".main") || document.body).appendChild(credit);
+  setTimeout(load, 1000);
+  setInterval(load, 15 * 60 * 1000);
+})();
+</script>
 </body>
 </html>
