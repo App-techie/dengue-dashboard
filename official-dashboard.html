@@ -174,13 +174,13 @@ async function fetchLive(){
 
 async function loadAlerts(){
   const box = document.getElementById("alertList");
-  const { data, error } = await sb.from("alerts").select("id, ward_name, level, message, is_test, created_at, buzz, sales, action, handled, handled_at").order("created_at",{ascending:false}).limit(10);
+  const { data, error } = await sb.from("alerts").select("id, ward_name, level, message, is_test, created_at, buzz, sales, action, handled, handled_at, verified").order("created_at",{ascending:false}).limit(10);
   if(error){ box.innerHTML = '<p class="muted">Could not load alerts.</p>'; return; }
   if(!data || !data.length){ box.innerHTML = '<p class="muted">No alerts for your ward. All clear.</p>'; return; }
   box.innerHTML = data.map(function(a){
     var when = new Date(a.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
     var nums = (a.buzz!==null && a.sales!==null) ? " | Buzz "+esc(a.buzz)+", Sales "+esc(a.sales) : "";
-    return '<div class="action" style="margin-top:10px"><strong>'+esc(a.level)+' risk'+(a.is_test?" (test)":"")+'</strong> <span class="muted">'+esc(when)+nums+'</span><br/>'+esc(a.message)+(a.action?'<br/><strong>Action:</strong> '+esc(a.action):'')+'<div style="margin-top:10px">'+(a.handled?'<span class="muted">Handled '+esc(new Date(a.handled_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}))+'</span>':'<button class="btn" type="button" data-handle="'+esc(a.id)+'" style="width:auto;margin:0;padding:8px 14px">Mark as handled</button>')+'</div></div>';
+    return '<div class="action" style="margin-top:10px"><strong>'+esc(a.level)+' risk'+(a.is_test?" (test)":"")+'</strong> <span class="muted">'+esc(when)+nums+'</span><br/>'+esc(a.message)+(a.action?'<br/><strong>Action:</strong> '+esc(a.action):'')+'<div style="margin-top:10px">'+(a.handled?'<span class="muted">Handled ('+esc(a.verified||"pending")+') '+esc(new Date(a.handled_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}))+'</span>':'<button class="btn" type="button" data-proof="'+esc(a.id)+'" style="width:auto;margin:0;padding:8px 14px">Mark as handled</button>')+'</div></div>';
   }).join("");
 }
 
@@ -192,6 +192,41 @@ document.addEventListener("click", async function(e){
   if(error || !data || !data.length){ b.disabled = false; b.textContent = "Failed, retry"; return; }
   loadAlerts();
 });
+
+(function(){
+  const WC = {1:[13.0694,80.1948],2:[13.0850,80.2101],3:[13.0418,80.2341],4:[13.0012,80.2565],5:[12.9815,80.2180],6:[13.0368,80.2676]};
+  const MAXM = 1500;
+  function dist(a,b,c,d){ const t=Math.PI/180, R=6371000, dl=(c-a)*t, dn=(d-b)*t; const x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a*t)*Math.cos(c*t)*Math.sin(dn/2)*Math.sin(dn/2); return Math.round(2*R*Math.asin(Math.sqrt(x))); }
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "image/*"; inp.setAttribute("capture","environment"); inp.style.display = "none";
+  document.body.appendChild(inp);
+  let cur = null;
+  document.addEventListener("click", function(e){
+    const b = e.target.closest("[data-proof]");
+    if(!b) return;
+    cur = b; inp.value = ""; inp.click();
+  });
+  inp.addEventListener("change", function(){
+    const b = cur, f = inp.files[0];
+    if(!b || !f) return;
+    b.disabled = true; b.textContent = "Getting location...";
+    navigator.geolocation.getCurrentPosition(async function(pos){
+      const lat = pos.coords.latitude, lng = pos.coords.longitude;
+      const c = WC[ward.id];
+      const d = c ? dist(lat, lng, c[0], c[1]) : null;
+      b.textContent = "Uploading...";
+      const path = b.dataset.proof + "/" + Date.now() + ".jpg";
+      const up = await sb.storage.from("alert-proofs").upload(path, f, { contentType: f.type || "image/jpeg" });
+      if(up.error){ b.disabled = false; b.textContent = "Upload failed, retry"; return; }
+      const verdict = (d !== null && d > MAXM) ? "outside ward" : "pending";
+      const { data, error } = await sb.from("alerts").update({ handled:true, handled_at:new Date().toISOString(), proof_path:path, proof_lat:lat, proof_lng:lng, proof_distance_m:d, verified:verdict }).eq("id", b.dataset.proof).select("id");
+      if(error || !data || !data.length){ b.disabled = false; b.textContent = "Failed, retry"; return; }
+      loadAlerts();
+    }, function(){
+      b.disabled = false; b.textContent = "Allow location, then retry";
+    }, { enableHighAccuracy:true, timeout:15000 });
+  });
+})();
 
 async function init(){
   const { data:{ session } } = await sb.auth.getSession();
