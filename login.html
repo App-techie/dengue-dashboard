@@ -24,7 +24,11 @@
     .form-panel h2 { font-size: 26px; }
     .turnstile-wrap { margin-top: 16px; }
     @media (max-width: 700px) { .roles { grid-template-columns: 1fr; } }
-  </style>
+  .pwwrap{position:relative}
+.pwwrap input{padding-right:48px}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:20px;cursor:pointer}
+.eye:hover,.eye:focus-visible{color:var(--accent)}
+</style>
 </head>
 <body>
   <main class="wrap">
@@ -51,7 +55,7 @@
           <input id="email" type="email" required placeholder="name@example.com" />
 
           <label for="password">Password</label>
-          <input id="password" type="password" required placeholder="Your password" />
+          <div class="pwwrap"><input id="password" type="password" required placeholder="Your password" /><button id="eyeBtn" class="eye" type="button" aria-label="Hold to show password" title="Hold to show password">&#128065;</button></div>
 
           <div class="turnstile-wrap">
             <div id="turnstileWidget"></div>
@@ -92,7 +96,20 @@
     const statusBox = document.getElementById("statusBox");
     const pwdStatusBox = document.getElementById("pwdStatusBox");
 
-    let turnstileToken = "";
+    const MAX_TRIES = 3, LOCK_MS = 5 * 60 * 1000;
+function lockedLeft(){ const u = Number(localStorage.getItem("loginLockUntil") || 0); return u - Date.now(); }
+function tries(){ return Number(localStorage.getItem("loginTries") || 0); }
+(function eyeSetup(){
+  const pw = document.getElementById("password"), eye = document.getElementById("eyeBtn");
+  const show = () => { pw.type = "text"; }, hide = () => { pw.type = "password"; };
+  eye.addEventListener("pointerdown", show);
+  ["pointerup","pointerleave","pointercancel","blur"].forEach(ev => eye.addEventListener(ev, hide));
+  eye.addEventListener("keydown", e => { if(e.key === " " || e.key === "Enter"){ e.preventDefault(); show(); } });
+  eye.addEventListener("keyup", hide);
+})();
+const left0 = lockedLeft();
+if (left0 > 0) { showMsg(statusBox, "Too many wrong attempts. Please try again in " + Math.ceil(left0/60000) + " minute(s).", true); }
+let turnstileToken = "";
     let activeProfile = null;
     let selectedRole = null;
     const roleNames = { operator: "Operator", official: "Government Official", shop: "Medical Shop" };
@@ -151,7 +168,11 @@
       loginBtn.textContent = "Signing in...";
 
       try {
+        const left = lockedLeft();
+        if (left > 0) throw new Error("Too many wrong attempts. Please try again in " + Math.ceil(left/60000) + " minute(s).");
         const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) { const n = tries() + 1; localStorage.setItem("loginTries", String(n)); if (n >= MAX_TRIES) { localStorage.setItem("loginLockUntil", String(Date.now() + LOCK_MS)); localStorage.setItem("loginTries", "0"); throw new Error("Too many wrong attempts. Sign-in is locked for 5 minutes."); } throw new Error(error.message + " (" + (MAX_TRIES - n) + " attempt(s) left)"); }
+        localStorage.removeItem("loginTries");
         if (error) throw error;
 
         const { data: profile, error: profErr } = await sb
