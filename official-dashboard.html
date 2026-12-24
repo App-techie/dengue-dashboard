@@ -60,6 +60,7 @@ html{overflow:hidden !important}
 <div class="brand">Dengue Early Warning</div>
 <button class="nav active" data-go="secOverview" type="button">Overview</button>
 <button class="nav" data-go="secMap" type="button">Ward map</button>
+<button class="nav" data-go="secAll" type="button">All wards</button>
 <button class="nav" data-go="secAlerts" type="button">Alerts</button>
 <div class="spacer"></div>
 <button id="logoutBtn" class="btn ghost" type="button">Sign Out</button>
@@ -71,6 +72,9 @@ html{overflow:hidden !important}
 </section>
 <section id="secMap" class="sec">
 <div class="glass card" id="mapCard"><h2 style="font-size:22px;margin-bottom:10px">Ward map</h2><div id="wardMap" style="height:460px;border-radius:14px"></div></div>
+</section>
+<section id="secAll" class="sec">
+<div class="glass card"><h2 style="font-size:22px;margin-bottom:10px">All wards</h2><div id="allMap" style="height:480px;border-radius:14px"></div><div class="muted" style="margin-top:10px">Red: High, amber: Medium, green: Low</div></div>
 </section>
 <section id="secAlerts" class="sec">
 <div class="glass card" id="alertCard"><h2 style="font-size:22px;margin-bottom:10px">Alerts for your ward</h2><div id="alertList"><p class="muted">Loading alerts...</p></div></div>
@@ -227,6 +231,30 @@ document.addEventListener("click", async function(e){
     }, { enableHighAccuracy:true, timeout:15000 });
   });
 })();
+
+var allMap, allLayer;
+function drawAll(){
+  if(!window.L) return;
+  const C = {1:[13.0694,80.1948],2:[13.0850,80.2101],3:[13.0418,80.2341],4:[13.0012,80.2565],5:[12.9815,80.2180],6:[13.0368,80.2676]};
+  if(!allMap){
+    allMap = L.map("allMap").setView([13.04,80.23], 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}).addTo(allMap);
+    allLayer = L.layerGroup().addTo(allMap);
+  }
+  allMap.invalidateSize();
+  allLayer.clearLayers();
+  wards.forEach(function(w){
+    const c = C[w.id];
+    if(!c) return;
+    const r = getRisk(w);
+    const col = r.level==="High" ? "#ef4444" : (r.level==="Medium" ? "#f59e0b" : "#22c55e");
+    const mine = ward && w.id === ward.id;
+    L.circle(c, {radius:900, color:col, fillColor:col, fillOpacity:0.35, weight: mine ? 4 : 2}).addTo(allLayer).bindTooltip(w.name + " · " + r.level + (mine ? " (your ward)" : ""));
+  });
+}
+document.addEventListener("click", function(e){
+  if(e.target.closest('[data-go="secAll"]')){ setTimeout(drawAll, 80); }
+});
 
 async function init(){
   const { data:{ session } } = await sb.auth.getSession();
