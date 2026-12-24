@@ -563,6 +563,26 @@ async function loadAlerts(){
   body.innerHTML=data.map(a=>'<tr><td>'+escapeHtml(new Date(a.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}))+'</td><td>'+escapeHtml(a.ward_name)+'</td><td><span class="pill '+(a.is_test?"demo":"high")+'">'+(a.is_test?"Test":"Real")+'</span></td><td>'+escapeHtml(a.message)+'</td></tr>').join("");
 }
 
+async function autoAlerts(){
+  try{
+    const start = new Date(); start.setHours(0,0,0,0);
+    const { data: today, error: e1 } = await sb.from("alerts").select("ward_name").eq("is_test", false).gte("created_at", start.toISOString());
+    if(e1) return;
+    const done = new Set((today||[]).map(a=>a.ward_name));
+    for(const w of wards){
+      const r = getRisk(w);
+      if(r.level !== "High" || done.has(w.name)) continue;
+      const { error } = await sb.from("alerts").insert({
+        ward_name: w.name, level: "High", message: ALERT_MSG, is_test: false,
+        buzz: Number(w.buzz), sales: Number(w.med), action: r.action || "Send fogging team and alert local residents."
+      });
+      if(!error){ done.add(w.name); toast("High risk alert logged for "+w.name); }
+    }
+    loadAlerts();
+  }catch(e){}
+}
+setTimeout(autoAlerts, 4000);
+setInterval(autoAlerts, 60000);
 document.getElementById("testAlertBtn").addEventListener("click", async ()=>{
   const btn=document.getElementById("testAlertBtn");
   const w=wards.find(x=>x.id===Number(document.getElementById("alertWard").value));
