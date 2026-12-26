@@ -224,8 +224,8 @@ button{font-family:Inter}
 </div>
 <div class="glass alertform">
 <div><label for="alertWard">Ward</label><select id="alertWard"></select></div>
+<button id="sendAlertBtn" class="btn" type="button"><i data-lucide="send"></i> Send alert to ward</button>
 <button id="testAlertBtn" class="btn" type="button"><i data-lucide="send"></i> Send test alert</button>
-<button id="sendAlertBtn" class="btn" type="button">Send alert to ward</button>
 </div>
 <div class="glass tablewrap">
 <table class="log">
@@ -1153,5 +1153,6 @@ document.getElementById("logoutBtn").addEventListener("click", async ()=>{
 })();
 </script>
 <style id="smallGraph">#wardDetail svg{width:100% !important;max-width:520px;display:block}#wardDetail h3{font-size:16px;margin:14px 0 6px}</style>
+<style id="alertBtns">html body .alertform button#sendAlertBtn, html body .alertform button#testAlertBtn{width:230px !important;height:56px !important;margin:0 !important;padding:0 12px !important;display:inline-flex !important;align-items:center;justify-content:center;gap:8px;font-size:16px !important}</style>
 </body>
 </html>
