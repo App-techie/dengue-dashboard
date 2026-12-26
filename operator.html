@@ -1061,7 +1061,7 @@ document.getElementById("logoutBtn").addEventListener("click", async ()=>{
     return '<div style="margin-top:14px"><div style="display:flex;justify-content:space-between"><span>' + label + '</span><strong style="color:' + (over ? "#f87171" : "inherit") + '">' + (has ? Number(value) : "No data") + ' / ' + Math.round(limit) + '</strong></div><div style="height:8px;border-radius:8px;background:rgba(255,255,255,.1);margin-top:6px"><div style="height:8px;border-radius:8px;width:' + width + '%;background:' + (over ? "#f87171" : "#4ade80") + '"></div></div></div>';
   }
   function draw(){
-    const list = wards.map(w => ({w, level:getRisk(w).level})).sort((a,b) => rank[a.level] - rank[b.level]);
+    const list = wards.map(w => ({w, level:getRisk(w).level})).sort((a,b) => a.w.id - b.w.id);
     const monHtml = list.map(({w, level}) => '<div class="glass" style="padding:20px;border-radius:16px;border-left:5px solid ' + col[level] + ' !important"><div style="display:flex;justify-content:space-between;gap:8px"><strong>' + escapeHtml(w.name) + '</strong><strong style="color:' + col[level] + '">' + level + '</strong></div><small style="color:var(--muted)">' + (w.isLive ? "Live sensor" : "Demo buzz data") + '</small>' + meter("Buzz count", w.buzz, w.baseBuzz) + meter("Medicine sales", w.med, w.baseMed) + '</div>').join("");
     const grid = document.getElementById("monGrid");
     if(grid.dataset.last !== monHtml){ grid.dataset.last = monHtml; grid.innerHTML = monHtml; }
@@ -1077,5 +1077,62 @@ document.getElementById("logoutBtn").addEventListener("click", async ()=>{
 })();
 </script>
 <style>#monGrid .glass{animation:none !important}</style>
+<style>#monGrid > div{cursor:pointer}#wardDetail{animation:none !important;padding:22px;border-radius:18px;margin-bottom:18px}</style>
+<script id="wardDetailJs">
+(function(){
+  const grid = document.getElementById("monGrid");
+  const panel = document.createElement("div");
+  panel.id = "wardDetail"; panel.className = "glass"; panel.hidden = true;
+  grid.before(panel);
+  let open = null, last = "";
+  function chart(title, points, limit){
+    if(!points.length) return "<h3>" + title + "</h3><p>No readings yet.</p>";
+    const top = Math.max(limit, ...points.map(p => p.v), 1) * 1.15;
+    const x = i => 40 + (points.length === 1 ? 270 : i * 540 / (points.length - 1));
+    const y = v => 170 - v / top * 150;
+    return '<h3>' + title + '</h3><svg viewBox="0 0 600 200" style="width:100%;height:auto"><line x1="40" x2="580" y1="' + y(limit) + '" y2="' + y(limit) + '" stroke="#f87171" stroke-dasharray="6 5"/><text x="40" y="' + (y(limit)-5) + '" fill="#f87171" font-size="12">Limit ' + Math.round(limit) + '</text><polyline fill="none" stroke="#4ade80" stroke-width="3" points="' + points.map((p,i) => x(i) + "," + y(p.v)).join(" ") + '"/>' + points.map((p,i) => '<circle cx="' + x(i) + '" cy="' + y(p.v) + '" r="3" fill="#bbf7d0"><title>' + p.t + ': ' + p.v + '</title></circle>').join("") + '<text x="40" y="192" fill="#94a3b8" font-size="12">' + points[0].t + '</text><text x="580" y="192" fill="#94a3b8" font-size="12" text-anchor="end">' + points[points.length-1].t + '</text></svg>';
+  }
+  const days = [...Array(7)].map((_,i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
+  const label = d => d.getDate() + "/" + (d.getMonth()+1);
+  const sample = (end, id) => days.map((d,i) => ({ t:label(d), v: i === 6 ? Number(end) : Math.max(0, Math.round(Number(end) * (0.65 + 0.05*i + 0.12*Math.sin(i*1.7 + id)))) }));
+  async function show(){
+    const w = open;
+    if(!w) return;
+    const set = await sb.from("settings").select("risk_multiplier").eq("id",1).single();
+    const m = Number(set.data && set.data.risk_multiplier) || 1.5;
+    const shops = await sb.from("profiles").select("id,shop_name,ward").eq("role","shop").eq("status","approved");
+    const mine = (shops.data || []).filter(s => s.ward === w.name);
+    const ids = mine.map(s => s.id);
+    const stock = ids.length ? (await sb.from("shop_stock").select("shop_id,medicine,status").in("shop_id", ids)).data || [] : [];
+    const alerts = (await sb.from("alerts").select("level,is_test,created_at,handled,verified").eq("ward_name", w.name).order("created_at",{ascending:false}).limit(5)).data || [];
+    let graphs = "";
+    if(w.isLive){
+      let feeds = [];
+      try{ feeds = (await (await fetch(THINGSPEAK_URL,{cache:"no-store"})).json()).feeds || []; }catch(e){}
+      const buzz = feeds.filter(f => f.field1 !== null && f.field1 !== "").map(f => ({ t:new Date(f.created_at).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}), v:Number(f.field1) }));
+      const sales = ids.length ? (await sb.from("shop_sales").select("sale_date,units").in("shop_id", ids).gte("sale_date", days[0].toLocaleDateString("en-CA"))).data || [] : [];
+      const daily = days.map(d => ({ t:label(d), v: sales.filter(s => s.sale_date === d.toLocaleDateString("en-CA")).reduce((a,s) => a + Number(s.units), 0) }));
+      graphs = chart("Live buzz count (ThingSpeak)", buzz, w.baseBuzz*m) + chart("Medicine sales, last 7 days (shop entries)", daily, w.baseMed*m);
+    } else {
+      graphs = '<p style="color:#fbbf24">Demo data: sample trends, not measured.</p>' + chart("Buzz count, sample 7 days", sample(w.buzz, w.id), w.baseBuzz*m) + chart("Medicine sales, sample 7 days", sample(w.med, w.id+2), w.baseMed*m);
+    }
+    const val = (v,u) => (v === null || v === undefined) ? "--" : v + u;
+    const info = [["Risk", getRisk(w).level],["Temperature", val(w.temp," °C")],["Humidity", val(w.hum," %")],["Chance of rain", val(w.rain," %")],["Buzz limit", Math.round(w.baseBuzz*m)],["Sales limit", Math.round(w.baseMed*m)]];
+    const shopList = mine.map(s => "<p>" + escapeHtml(s.shop_name || "Shop") + ": " + (stock.filter(x => x.shop_id === s.id).map(x => escapeHtml(x.medicine + " " + x.status)).join(", ") || "stock not updated") + "</p>").join("") || "<p>No registered shop in this ward.</p>";
+    const alertList = alerts.map(a => "<p>" + new Date(a.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}) + " · " + escapeHtml(a.level) + (a.is_test ? " (test)" : "") + " · " + (a.handled ? escapeHtml(a.verified || "pending") : "not handled") + "</p>").join("") || "<p>No alerts.</p>";
+    const html = '<div style="display:flex;justify-content:space-between;gap:10px"><h2>' + escapeHtml(w.name) + '</h2><button type="button" class="btn ghost" id="closeDetail" style="width:auto;margin:0">Close</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:14px 0">' + info.map(([k,v]) => '<div><small style="color:var(--muted)">' + k + '</small><div style="font-size:22px;font-weight:700">' + v + '</div></div>').join("") + '</div>' + graphs + '<h3>Medical shops</h3>' + shopList + '<h3>Recent alerts</h3>' + alertList;
+    if(open === w && html !== last){ last = html; panel.innerHTML = html; }
+  }
+  grid.addEventListener("click", e => {
+    const card = e.target.closest("#monGrid > div");
+    if(!card) return;
+    open = [...wards].sort((a,b) => a.id - b.id)[[...grid.children].indexOf(card)];
+    last = ""; panel.hidden = false; panel.textContent = "Loading...";
+    show().then(() => panel.scrollIntoView({behavior:"smooth", block:"start"}));
+  });
+  panel.addEventListener("click", e => { if(e.target.id === "closeDetail"){ open = null; panel.hidden = true; } });
+  setInterval(() => { if(open) show(); }, 20000);
+})();
+</script>
 </body>
 </html>
