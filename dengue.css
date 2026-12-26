@@ -34,3 +34,6 @@ html body #side .brand, html body .sidebar .brand{font-size:23px !important;line
 html body .brand svg{width:30px !important;height:30px !important;flex:none}
 @media(min-width:801px){html body:has(#side){padding-left:260px !important}}
 @media(max-width:800px){html body #side, html body .sidebar{width:auto !important}html body #side button, html body .sidebar button.nav{font-size:15px !important;padding:10px !important}}
+/*navbar*/
+html body #side button.on, html body .sidebar button.nav.active{position:relative;overflow:visible}
+html body #side button.on::before, html body .sidebar button.nav.active::before{content:"" !important;display:block !important;position:absolute;left:-14px;top:8px;bottom:8px;width:4px !important;border-radius:0 4px 4px 0;background:#22c55e;box-shadow:0 0 12px #22c55e}
