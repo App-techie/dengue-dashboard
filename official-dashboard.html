@@ -77,6 +77,7 @@ html{overflow:hidden !important}
 <button class="nav active" data-go="secOverview" type="button">Overview</button>
 <button class="nav" data-go="secMap" type="button">Ward map</button>
 <button class="nav" data-go="secAll" type="button">All wards</button>
+<button class="nav aicon" data-go="secMonitor" type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="pointer-events:none"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l6-6"/></svg>Ward monitor</button>
 <button class="nav" data-go="secAlerts" type="button">Alerts</button>
 <div class="spacer"></div>
 <button id="logoutBtn" class="btn ghost" type="button">Sign Out</button>
@@ -92,6 +93,7 @@ html{overflow:hidden !important}
 <section id="secAll" class="sec">
 <div class="glass card"><h2 style="font-size:22px;margin-bottom:10px">All wards</h2><div id="allMap" style="height:480px;border-radius:14px"></div><div class="muted" style="margin-top:10px">Red: High, amber: Medium, green: Low</div></div>
 </section>
+<section id="secMonitor" class="sec"><div class="glass card" id="myWard" style="animation:none">Loading...</div></section>
 <section id="secAlerts" class="sec">
 <div class="glass card" id="alertCard"><h2 style="font-size:22px;margin-bottom:10px">Alerts for your ward</h2><div id="alertList"><p class="muted">Loading alerts...</p></div></div>
 </section>
@@ -366,5 +368,47 @@ init();
 })();
 </script>
 <link rel="stylesheet" href="dengue.css"><script src="dengue.js"></script>
+<style>#myWard svg{width:100%;max-width:520px;display:block}#myWard h3{font-size:16px;margin:16px 0 6px}</style>
+<script>
+(function(){
+  const box = document.getElementById("myWard");
+  let last = "";
+  const days = () => [...Array(7)].map((_,i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
+  const label = d => d.getDate() + "/" + (d.getMonth()+1);
+  function chart(title, points, limit){
+    if(!points.length) return "<h3>" + title + "</h3><p>No readings yet.</p>";
+    const top = Math.max(limit, ...points.map(p => p.v), 1) * 1.15;
+    const x = i => 40 + (points.length === 1 ? 270 : i * 540 / (points.length - 1));
+    const y = v => 170 - v / top * 150;
+    return '<h3>' + title + '</h3><svg viewBox="0 0 600 200"><line x1="40" x2="580" y1="' + y(limit) + '" y2="' + y(limit) + '" stroke="#f87171" stroke-dasharray="6 5"/><text x="40" y="' + (y(limit)-5) + '" fill="#f87171" font-size="12">Limit ' + Math.round(limit) + '</text><polyline fill="none" stroke="#4ade80" stroke-width="3" points="' + points.map((p,i) => x(i) + "," + y(p.v)).join(" ") + '"/>' + points.map((p,i) => '<circle cx="' + x(i) + '" cy="' + y(p.v) + '" r="3" fill="#bbf7d0"><title>' + p.t + ': ' + p.v + '</title></circle>').join("") + '<text x="40" y="192" fill="#94a3b8" font-size="12">' + points[0].t + '</text><text x="580" y="192" fill="#94a3b8" font-size="12" text-anchor="end">' + points[points.length-1].t + '</text></svg>';
+  }
+  async function show(){
+    if(typeof ward === "undefined" || !ward) return;
+    const w = ward, level = getRisk(w).level;
+    const set = await sb.from("settings").select("risk_multiplier").eq("id",1).single();
+    const m = Number(set.data && set.data.risk_multiplier) || 1.5;
+    let graphs = "";
+    if(w.isLive){
+      let feeds = [];
+      try{ feeds = (await (await fetch(THINGSPEAK_URL,{cache:"no-store"})).json()).feeds || []; }catch(e){}
+      const buzz = feeds.filter(f => f.field1 !== null && f.field1 !== "").map(f => ({ t:new Date(f.created_at).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}), v:Number(f.field1) }));
+      const res = await sb.rpc("ward_sales_week");
+      const daily = res.error ? [] : days().map(d => ({ t:label(d), v:Number((res.data.find(r => r.day === d.toLocaleDateString("en-CA")) || {}).units || 0) }));
+      graphs = chart("Live buzz count", buzz, w.baseBuzz*m) + chart("Medicine sales, last 7 days", daily, w.baseMed*m);
+    } else {
+      const trend = (end, k) => days().map((d,i) => ({ t:label(d), v: i === 6 ? Number(end) : Math.max(0, Math.round(Number(end) * (0.65 + 0.05*i + 0.12*Math.sin(i*1.7 + k)))) }));
+      graphs = chart("Buzz count trend", trend(w.buzz, w.id), w.baseBuzz*m) + chart("Medicine sales trend", trend(w.med, w.id+2), w.baseMed*m);
+    }
+    const val = (v,u) => (v === null || v === undefined) ? "--" : esc(v) + u;
+    const col = {High:"#f87171", Medium:"#fbbf24", Low:"#4ade80"}[level];
+    const info = [["Risk", '<span style="color:'+col+'">'+level+'</span>'],["Buzz count", val(w.buzz,"")],["Medicine sales", val(w.med,"")],["Temperature", val(w.temp," °C")],["Humidity", val(w.hum," %")],["Chance of rain", val(w.rain," %")]];
+    const html = '<h2 style="display:block">' + esc(w.name) + '</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin:14px 0">' + info.map(([k,v]) => '<div><small class="muted">' + k + '</small><div style="font-size:24px;font-weight:700">' + v + '</div></div>').join("") + '</div>' + graphs;
+    if(html !== last){ last = html; box.innerHTML = html; }
+  }
+  document.querySelector('[data-go="secMonitor"]').addEventListener("click", show);
+  setTimeout(show, 2500);
+  setInterval(show, 20000);
+})();
+</script>
 </body>
 </html>
