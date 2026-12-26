@@ -267,5 +267,52 @@ body{padding:0 0 0 210px !important}
   setInterval(refresh, 60000);
 })();
 </script>
+<script>
+(function(){
+  const cols = document.getElementById("shopCols"), side = document.getElementById("side");
+  if(!cols || !side) return;
+  const form = cols.children[0], hist = cols.children[1];
+  const card = document.createElement("div");
+  card.className = form.className;
+  card.innerHTML = '<h2>Stock status</h2>' + ["Paracetamol","ORS"].map(m => '<p>'+m+'</p><div data-m="'+m+'" style="display:flex;gap:8px">' + ["Enough","Low","Out"].map(x => '<button type="button" data-s="'+x+'" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);cursor:pointer">'+x+'</button>').join("") + '</div>').join("") + '<p class="muted" id="stockMsg"></p>';
+  cols.appendChild(card);
+  const extra = document.createElement("div");
+  extra.innerHTML = '<h2 style="margin-top:20px">Last 30 days</h2><p id="sum30">Loading...</p><button type="button" class="btn" id="csvBtn">Download CSV</button>';
+  hist.appendChild(extra);
+  const colour = {Enough:"#34d399", Low:"#fbbf24", Out:"#f87171"};
+  const user = async () => (await sb.auth.getSession()).data.session?.user.id;
+  let rows = [];
+  function paint(m, s){ card.querySelectorAll('[data-m="'+m+'"] button').forEach(b => { const on = b.dataset.s === s; b.style.background = on ? colour[s] : "none"; b.style.color = on ? "#06121a" : "var(--text)"; }); }
+  async function load(){
+    const id = await user();
+    if(!id) return;
+    const st = await sb.from("shop_stock").select("medicine,status").eq("shop_id",id);
+    (st.data||[]).forEach(r => paint(r.medicine, r.status));
+    const from = new Date(); from.setDate(from.getDate()-29);
+    const res = await sb.from("shop_sales").select("sale_date,units,items").eq("shop_id",id).gte("sale_date",from.toLocaleDateString("en-CA")).order("sale_date");
+    if(res.error) return;
+    rows = res.data;
+    const add = f => rows.reduce((a,r) => a + (f(r)||0), 0);
+    document.getElementById("sum30").textContent = "Total " + add(r => r.units) + " · Paracetamol " + add(r => r.items?.Paracetamol) + " · ORS " + add(r => r.items?.ORS) + " · Other " + add(r => r.items?.["Other fever medicine"]);
+  }
+  card.addEventListener("click", async e => {
+    const s = e.target.dataset.s;
+    if(!s) return;
+    const m = e.target.parentElement.dataset.m;
+    const { error } = await sb.from("shop_stock").upsert({ shop_id: await user(), medicine:m, status:s, updated_at:new Date().toISOString() });
+    document.getElementById("stockMsg").textContent = error ? "Could not save: " + error.message : m + " saved as " + s;
+    if(!error) paint(m, s);
+  });
+  document.getElementById("csvBtn").addEventListener("click", () => {
+    const lines = ["Date,Total,Paracetamol,ORS,Other"].concat(rows.map(r => [r.sale_date, r.units, r.items?.Paracetamol ?? "", r.items?.ORS ?? "", r.items?.["Other fever medicine"] ?? ""].join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], {type:"text/csv"}));
+    a.download = "sales-last-30-days.csv";
+    a.click();
+  });
+  side.addEventListener("click", e => { const v = e.target.dataset.v; if(!v) return; card.hidden = v !== "0"; if(v === "1") load(); });
+  setTimeout(load, 1500);
+})();
+</script>
 </body>
 </html>

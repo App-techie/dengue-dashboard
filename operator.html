@@ -989,5 +989,23 @@ document.getElementById("logoutBtn").addEventListener("click", async ()=>{
   setInterval(check, 30000);
 })();
 </script>
+<script>
+(function(){
+  const card = document.createElement("div");
+  card.className = "glass";
+  card.style.cssText = "padding:20px;margin-top:16px;border-radius:16px";
+  document.getElementById("shopsSection").appendChild(card);
+  async function load(){
+    const st = await sb.from("shop_stock").select("shop_id,medicine,status,updated_at");
+    const sh = await sb.from("profiles").select("id,shop_name,ward").eq("role","shop").eq("status","approved");
+    if(st.error || sh.error) return;
+    const col = {Enough:"#34d399", Low:"#fbbf24", Out:"#f87171"};
+    const lines = st.data.map(r => { const p = sh.data.find(x => x.id === r.shop_id); if(!p) return ""; return '<p>' + escapeHtml(p.shop_name||"Shop") + ' (' + escapeHtml(p.ward||"no ward") + '): ' + escapeHtml(r.medicine) + ' <strong style="color:' + col[r.status] + '">' + escapeHtml(r.status) + '</strong> <span style="color:var(--muted)">' + new Date(r.updated_at).toLocaleDateString("en-IN") + '</span></p>'; }).join("");
+    card.innerHTML = '<h2>Medicine stock</h2>' + (lines || "<p>No shop has updated stock yet.</p>");
+  }
+  setTimeout(load, 2000);
+  setInterval(load, 30000);
+})();
+</script>
 </body>
 </html>
