@@ -501,5 +501,27 @@ body>main,.wrap{max-width:960px !important}
   });
 })();
 </script>
+<script>
+(function(){
+  const btn = document.getElementById("langBtn");
+  const out = [...document.querySelectorAll("button")].find(b => /Sign Out|வெளியேறு/.test(b.textContent));
+  if(!btn || !out) return;
+  btn.style.display = "none";
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;gap:10px;align-items:center;margin-left:auto";
+  const sel = document.createElement("select");
+  sel.id = "langDrop";
+  sel.dataset.keep = "1";
+  sel.setAttribute("aria-label", "Language");
+  sel.style.cssText = "width:auto;margin:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0b1626;color:var(--text)";
+  sel.add(new Option("English", "en"));
+  sel.add(new Option("தமிழ்", "ta"));
+  const now = () => btn.textContent === "English" ? "ta" : "en";
+  sel.value = now();
+  sel.addEventListener("change", () => { if(sel.value !== now()) btn.click(); });
+  out.before(wrap);
+  wrap.append(sel, out);
+})();
+</script>
 </body>
 </html>
