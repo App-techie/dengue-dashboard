@@ -252,7 +252,7 @@ body{padding:0 0 0 210px !important}
 
   document.addEventListener("click", e => {
     const b = e.target.closest("button");
-    if(!b || !form.contains(b) || !/submit|update/i.test(b.textContent)) return;
+    if(!b || !form.contains(b) || !/submit|update|சமர்ப்பி|புதுப்பி/i.test(b.textContent)) return;
     const n = Number(total.value);
     if(avg > 0 && n > avg*2 && !confirm(n+" is much higher than your usual "+Math.round(avg)+". Submit anyway?")){ e.preventDefault(); e.stopImmediatePropagation(); return; }
     const items = {}; boxes.forEach(x => items[x.dataset.med] = Number(x.value)||0);
@@ -344,6 +344,76 @@ body>main,.wrap{max-width:960px !important}
     stats.hidden = v !== "1";
     row.hidden = v === "1";
   });
+})();
+</script>
+<script>
+(function(){
+  const side = document.getElementById("side"), cols = document.getElementById("shopCols");
+  if(!side || !cols) return;
+  const nav = document.createElement("button");
+  nav.type = "button"; nav.dataset.v = "3"; nav.textContent = "Profile";
+  const lang = document.createElement("button");
+  lang.type = "button"; lang.id = "langBtn";
+  side.append(nav, lang);
+  const prof = document.createElement("div");
+  prof.id = "profileCard"; prof.className = "note"; prof.hidden = true;
+  cols.before(prof);
+  async function load(){
+    const id = (await sb.auth.getSession()).data.session?.user.id;
+    if(!id) return;
+    const { data:p } = await sb.from("profiles").select("shop_name,full_name,license_no,ward,email").eq("id",id).single();
+    if(!p) return;
+    prof.innerHTML = "<h2>Profile</h2>";
+    [["Shop name",p.shop_name],["Contact person",p.full_name],["Drug license number",p.license_no],["Ward",p.ward],["Email",p.email]].forEach(([k,v]) => {
+      const line = document.createElement("p"), key = document.createElement("span"), val = document.createElement("strong");
+      key.textContent = k; key.className = "muted"; val.textContent = v || "-"; val.style.display = "block"; val.dataset.keep = "1";
+      line.append(key, val); prof.appendChild(line);
+    });
+  }
+  side.addEventListener("click", e => {
+    const v = e.target.dataset.v;
+    if(!v) return;
+    prof.hidden = v !== "3";
+    const row = document.getElementById("topRow");
+    if(v === "3"){ if(row) row.hidden = true; load(); }
+  });
+
+  const TA = {
+    "Today’s fever-medicine sales":"இன்றைய காய்ச்சல் மருந்து விற்பனை",
+    "Enter how many fever-medicine units you sold today. You can change it until the day ends.":"இன்று விற்ற காய்ச்சல் மருந்துகளின் எண்ணிக்கையை உள்ளிடுங்கள். நாள் முடியும் வரை மாற்றலாம்.",
+    "Units sold today":"இன்று விற்றவை","Submitted today":"இன்று சமர்ப்பித்தது","Not submitted today":"இன்று சமர்ப்பிக்கவில்லை",
+    "Today is submitted.":"இன்றைய பதிவு முடிந்தது.","Today’s entry is missing.":"இன்றைய பதிவு இல்லை.","Days submitted this week":"இந்த வாரம் பதிவு செய்த நாட்கள்",
+    "Your daily entry helps decide this.":"உங்கள் தினசரி பதிவு இதை தீர்மானிக்க உதவுகிறது.",
+    "High risk":"அதிக ஆபத்து","Medium risk":"மிதமான ஆபத்து","Low risk":"குறைந்த ஆபத்து",
+    "Paracetamol":"பாராசிட்டமால்","Other fever medicine":"பிற காய்ச்சல் மருந்து","ORS":"ORS",
+    "Stock status":"இருப்பு நிலை","Enough":"போதுமானது","Low":"குறைவு","Out":"தீர்ந்தது",
+    "Submit":"சமர்ப்பி","Update":"புதுப்பி","Saved. Thank you.":"சேமிக்கப்பட்டது. நன்றி.",
+    "Today":"இன்று","History":"வரலாறு","Area status":"பகுதி நிலை","Profile":"சுயவிவரம்","Sign Out":"வெளியேறு",
+    "Last 7 days":"கடந்த 7 நாட்கள்","Last 30 days":"கடந்த 30 நாட்கள்","Date":"தேதி","Units":"எண்ணிக்கை","Total":"மொத்தம்",
+    "Latest entry":"சமீபத்திய பதிவு","Change from previous":"முந்தையதிலிருந்து மாற்றம்","Download CSV":"CSV பதிவிறக்கு",
+    "Shop name":"கடையின் பெயர்","Contact person":"தொடர்பு நபர்","Drug license number":"மருந்து உரிம எண்","Ward":"வார்டு","Email":"மின்னஞ்சல்"
+  };
+  const keys = Object.keys(TA).sort((a,b) => b.length - a.length);
+  const rx = new RegExp("(?<![A-Za-z])(" + keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|") + ")(?![A-Za-z])", "g");
+  let ta = false;
+  try{ ta = localStorage.getItem("shopLang") === "ta"; }catch(e){}
+  function apply(){
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n;
+    while((n = walker.nextNode())){
+      const el = n.parentElement;
+      if(!el || el.closest("script,style,h1,#langBtn,[data-keep]") || n.nodeValue.includes("@")) continue;
+      if(n.nodeValue !== n._out) n._en = n.nodeValue;
+      const out = ta ? n._en.replace(rx, m => TA[m]) : n._en;
+      n._out = out;
+      if(n.nodeValue !== out) n.nodeValue = out;
+    }
+    const label = ta ? "English" : "தமிழ்";
+    if(lang.textContent !== label) lang.textContent = label;
+  }
+  lang.addEventListener("click", () => { ta = !ta; try{ localStorage.setItem("shopLang", ta ? "ta" : "en"); }catch(e){} apply(); });
+  new MutationObserver(apply).observe(document.body, {childList:true, subtree:true, characterData:true});
+  apply();
 })();
 </script>
 </body>
