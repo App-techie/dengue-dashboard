@@ -416,5 +416,90 @@ body>main,.wrap{max-width:960px !important}
   apply();
 })();
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script>
+(function(){
+  const side = document.getElementById("side"), cols = document.getElementById("shopCols");
+  if(!side || !cols) return;
+  const nav = document.createElement("button");
+  nav.type = "button"; nav.dataset.v = "4"; nav.textContent = "Reports";
+  side.insertBefore(nav, document.getElementById("langBtn"));
+  const card = document.createElement("div");
+  card.id = "repCard"; card.className = "note"; card.hidden = true;
+  const ctl = 'style="padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b1626;color:var(--text);width:auto;margin:0"';
+  card.innerHTML = '<h2>Reports</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><select id="repType" '+ctl+'><option value="week">Weekly</option><option value="month">Monthly</option><option value="year">Yearly</option></select><input type="date" id="repDate" '+ctl+'><button type="button" id="repGet" class="btn" style="width:auto;margin:0">Download Excel</button></div><p id="repInfo" class="muted"></p><div id="repTable" style="overflow-x:auto"></div>';
+  cols.before(card);
+  const type = card.querySelector("#repType"), pick = card.querySelector("#repDate"), info = card.querySelector("#repInfo");
+  const iso = d => d.toLocaleDateString("en-CA");
+  pick.value = iso(new Date());
+  const meds = ["Paracetamol","ORS","Other fever medicine"];
+  const head = ["Date","Paracetamol","ORS","Other","Total"];
+  let rows = [], range = [];
+  function bounds(){
+    const d = new Date((pick.value || iso(new Date())) + "T00:00:00"), y = d.getFullYear(), m = d.getMonth();
+    if(type.value === "year") return [new Date(y,0,1), new Date(y,11,31)];
+    if(type.value === "month") return [new Date(y,m,1), new Date(y,m+1,0)];
+    const a = new Date(y, m, d.getDate() - (d.getDay()+6)%7);
+    return [a, new Date(a.getFullYear(), a.getMonth(), a.getDate()+6)];
+  }
+  const line = r => [r.sale_date, ...meds.map(n => r.items ? Number(r.items[n]||0) : null), Number(r.units)];
+  async function load(){
+    const id = (await sb.auth.getSession()).data.session?.user.id;
+    if(!id) return;
+    range = bounds().map(iso);
+    const res = await sb.from("shop_sales").select("sale_date,units,items").eq("shop_id",id).gte("sale_date",range[0]).lte("sale_date",range[1]).order("sale_date");
+    if(res.error){ rows = []; info.textContent = "Could not load the report."; return; }
+    rows = res.data.map(line);
+    info.textContent = range[0] + " to " + range[1] + " : " + rows.length + " day(s) entered";
+    const tr = (c,t) => "<tr>" + c.map(v => "<"+t+' style="padding:8px;border-top:1px solid var(--line);text-align:left">' + (v ?? "-") + "</"+t+">").join("") + "</tr>";
+    card.querySelector("#repTable").innerHTML = rows.length ? '<table style="width:100%;border-collapse:collapse">' + tr(head,"th") + rows.map(r => tr(r,"td")).join("") + "</table>" : "<p>No entries in this period.</p>";
+  }
+  function sheet(wb, name, title, sub, first, data){
+    const ws = wb.addWorksheet(name, {views:[{state:"frozen", ySplit:4}], pageSetup:{fitToPage:true, fitToWidth:1, fitToHeight:0}});
+    ws.columns = [{width:18},{width:16},{width:12},{width:12},{width:14}];
+    [title, sub].forEach((t,i) => { ws.mergeCells(i+1,1,i+1,5); const c = ws.getCell(i+1,1); c.value = t; c.font = {bold:i===0, size:i===0?16:11}; c.alignment = {horizontal:"center"}; });
+    const style = (row, fill, bold, white) => row.eachCell({includeEmpty:true}, c => {
+      c.border = {top:{style:"thin"},left:{style:"thin"},bottom:{style:"thin"},right:{style:"thin"}};
+      c.alignment = {horizontal:"center"};
+      c.font = {bold, color:{argb: white ? "FFFFFFFF" : "FF000000"}};
+      if(fill) c.fill = {type:"pattern", pattern:"solid", fgColor:{argb:fill}};
+    });
+    ws.getRow(4).values = [first, ...head.slice(1)];
+    style(ws.getRow(4), "FF0F766E", true, true);
+    data.forEach((r,i) => style(ws.addRow(r), i%2 ? "FFF0FDFA" : null, false));
+    const end = 4 + data.length;
+    const total = ws.addRow(["TOTAL", ...["B","C","D","E"].map((L,i) => ({formula:"SUM("+L+"5:"+L+end+")", result:data.reduce((a,r) => a + (r[i+1]||0), 0)}))]);
+    style(total, "FFCCFBF1", true);
+  }
+  card.querySelector("#repGet").addEventListener("click", async () => {
+    await load();
+    if(!rows.length) return;
+    if(!window.ExcelJS){ info.textContent = "Excel tool did not load. Refresh and try again."; return; }
+    const id = (await sb.auth.getSession()).data.session.user.id;
+    const { data:p } = await sb.from("profiles").select("shop_name,ward,license_no").eq("id",id).single();
+    const title = (p?.shop_name || "Medical shop") + " - Fever medicine sales";
+    const sub = (p?.ward || "") + " | License: " + (p?.license_no || "-") + " | " + range[0] + " to " + range[1];
+    const wb = new ExcelJS.Workbook();
+    if(type.value === "year"){
+      const by = {};
+      rows.forEach(r => { const k = r[0].slice(0,7); by[k] = by[k] || [k,0,0,0,0]; for(let i=1;i<5;i++) by[k][i] += r[i]||0; });
+      sheet(wb, "Month summary", title, sub, "Month", Object.values(by));
+    }
+    sheet(wb, "Daily", title, sub, "Date", rows);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+    a.download = "sales-" + type.value + "-" + range[0] + ".xlsx";
+    a.click();
+  });
+  type.addEventListener("change", load);
+  pick.addEventListener("change", load);
+  side.addEventListener("click", e => {
+    const v = e.target.dataset.v;
+    if(!v) return;
+    card.hidden = v !== "4";
+    if(v === "4"){ const row = document.getElementById("topRow"); if(row) row.hidden = true; load(); }
+  });
+})();
+</script>
 </body>
 </html>
