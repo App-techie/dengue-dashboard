@@ -1,0 +1,138 @@
+(function(){
+  const isOp = !!document.getElementById("alertsSection");
+  const side = document.querySelector(".sidebar");
+  const first = document.querySelector(isOp ? ".section" : ".sec");
+  if(!side || !first) return;
+  const cls = isOp ? "section" : "sec";
+
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "nav"; btn.dataset.go = "reportSection";
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" style="pointer-events:none"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Reports</span>';
+  const after = side.querySelector('[data-go="' + (isOp ? "alertsSection" : "secAlerts") + '"]');
+  if(after) after.after(btn); else side.appendChild(btn);
+
+  const sec = document.createElement("section");
+  sec.id = "reportSection"; sec.className = cls;
+  sec.innerHTML = '<style>#reportSection .glass{padding:20px;margin-bottom:16px;overflow-x:auto}#reportSection table{width:100%;border-collapse:collapse;font-size:15px}#reportSection th,#reportSection td{padding:10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}#reportSection th:first-child,#reportSection td:first-child{text-align:left}#reportSection .bar{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}#reportSection .bar button{width:auto;margin:0;padding:9px 16px}#reportSection input{max-width:320px;padding:10px 14px;color:var(--text);background:#0b2615;border:1px solid var(--line);border-radius:10px;font:inherit}</style>'
+    + '<div class="glass"><h3>Compare with the previous period</h3><div class="bar">'
+    + '<button type="button" class="btn" data-days="7">Week</button><button type="button" class="btn ghost" data-days="30">Month</button><button type="button" class="btn ghost" data-days="365">Year</button></div>'
+    + (isOp ? '<input type="search" id="repSearch" placeholder="Search ward" aria-label="Search ward">' : '')
+    + '<div id="repCompare"></div></div>'
+    + '<div class="glass"><h3>Weekly report (last 7 days)</h3><div class="bar"><button type="button" class="btn" id="repDownload">Download CSV</button></div><div id="repWeek"></div></div>'
+    + '<p class="muted" id="repNote"></p>';
+  first.parentNode.appendChild(sec);
+
+  let span = 7, sales = [], buzz = {}, note = "", ready = false;
+  const $ = id => document.getElementById(id);
+  const key = d => d.toLocaleDateString("en-CA");
+  const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return key(d); };
+  const area = n => String(String(n || "").split("-")[1] || "").trim().toLowerCase();
+  const safe = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  function myWards(){
+    if(!isOp) return (typeof ward !== "undefined" && ward) ? [ward] : [];
+    const q = ($("repSearch").value || "").trim().toLowerCase();
+    return wards.filter(w => w.name.toLowerCase().includes(q));
+  }
+  function daySales(w, day){
+    const r = sales.filter(x => x.day === day && area(w.name) && String(x.ward || "").toLowerCase().includes(area(w.name)));
+    return r.length ? r.reduce((s,x) => s + Number(x.units), 0) : null;
+  }
+  const dayBuzz = (w, day) => (w.isLive && buzz[day]) ? buzz[day].sum / buzz[day].n : null;
+
+  function period(w, from, fn){
+    const v = [];
+    for(let i = from; i < from + span; i++){ const x = fn(w, ago(i)); if(x !== null) v.push(x); }
+    if(!v.length) return { value:null, days:0 };
+    const total = v.reduce((a,b) => a + b, 0);
+    return { value: fn === dayBuzz ? total / v.length : total, days: v.length };
+  }
+  const show = p => p.value === null ? "No data" : Math.round(p.value) + ' <small class="muted">(' + p.days + 'd)</small>';
+  function change(now, before){
+    if(now.value === null || !before.value) return "--";
+    const c = Math.round((now.value - before.value) / before.value * 100);
+    return '<span style="color:' + (c > 0 ? "#f87171" : "#4ade80") + '">' + (c > 0 ? "+" : "") + c + '%</span>';
+  }
+
+  function weekRows(){
+    const rows = [];
+    myWards().forEach(w => {
+      for(let i = 6; i >= 0; i--){
+        const day = ago(i), b = dayBuzz(w, day), s = daySales(w, day);
+        rows.push([day, w.name, s === null ? "" : s, b === null ? "" : Math.round(b)]);
+      }
+    });
+    return rows;
+  }
+
+  function draw(){
+    if(!ready) return;
+    const list = myWards();
+    if(!list.length){ $("repCompare").innerHTML = $("repWeek").innerHTML = '<p class="muted">No ward found.</p>'; return; }
+    const name = span === 7 ? "week" : span === 30 ? "30 days" : "year";
+    $("repCompare").innerHTML = '<table><tr><th>Ward</th><th>Sales, this ' + name + '</th><th>Previous</th><th>Change</th><th>Avg buzz, this ' + name + '</th><th>Previous</th><th>Change</th></tr>'
+      + list.map(w => {
+          const s = period(w, 0, daySales), sp = period(w, span, daySales), b = period(w, 0, dayBuzz), bp = period(w, span, dayBuzz);
+          return '<tr><td>' + safe(w.name) + '</td><td>' + show(s) + '</td><td>' + show(sp) + '</td><td>' + change(s,sp) + '</td><td>' + show(b) + '</td><td>' + show(bp) + '</td><td>' + change(b,bp) + '</td></tr>';
+        }).join("") + '</table>';
+    $("repWeek").innerHTML = '<table><tr><th>Date</th><th>Ward</th><th>Medicine sales</th><th>Avg buzz</th></tr>'
+      + weekRows().map(r => '<tr>' + r.map(c => '<td>' + safe(c === "" ? "--" : c) + '</td>').join("") + '</tr>').join("") + '</table>';
+    $("repNote").textContent = "(d) = days that have data. Wards without a sensor show no buzz data. " + note;
+  }
+
+  async function loadSales(){
+    let all = [];
+    for(let from = 0; from < 10000; from += 1000){
+      const { data, error } = await sb.rpc("ward_sales_history").order("day").order("ward").range(from, from + 999);
+      if(error) throw error;
+      all = all.concat(data || []);
+      if(!data || data.length < 1000) break;
+    }
+    return all;
+  }
+  async function loadBuzz(){
+    const out = {}; let end = "", complete = false;
+    const oldest = ago(729);
+    for(let page = 0; page < 30 && !complete; page++){
+      const res = await fetch(THINGSPEAK_URL.replace("results=50", "results=8000") + end, { cache:"no-store" });
+      if(!res.ok) throw new Error(res.status);
+      const feeds = (await res.json()).feeds || [];
+      feeds.forEach(f => {
+        if(f.field1 === null || f.field1 === "" || isNaN(Number(f.field1))) return;
+        const day = key(new Date(f.created_at));
+        const o = out[day] || (out[day] = { sum:0, n:0 });
+        o.sum += Number(f.field1); o.n++;
+      });
+      if(feeds.length < 8000 || key(new Date(feeds[0].created_at)) < oldest) complete = true;
+      else end = "&end=" + encodeURIComponent(new Date(Date.parse(feeds[0].created_at) - 1000).toISOString().slice(0,19).replace("T"," "));
+    }
+    if(!complete) note += "Older buzz readings were not loaded.";
+    return out;
+  }
+  async function load(){
+    ready = false; note = "";
+    $("repCompare").innerHTML = $("repWeek").innerHTML = '<p class="muted">Loading...</p>';
+    try{ sales = await loadSales(); }catch(e){ sales = []; note += "Could not load medicine sales. "; }
+    try{ buzz = await loadBuzz(); }catch(e){ buzz = {}; note += "Could not load buzz readings. "; }
+    ready = true; draw();
+  }
+
+  btn.addEventListener("click", function(){
+    document.querySelectorAll(".nav").forEach(x => { x.classList.remove("active"); x.removeAttribute("aria-current"); });
+    document.querySelectorAll("." + cls).forEach(x => x.classList.remove("active"));
+    btn.classList.add("active"); sec.classList.add("active");
+    load();
+  });
+  sec.addEventListener("click", function(e){
+    const p = e.target.closest("[data-days]");
+    if(p){ span = Number(p.dataset.days); sec.querySelectorAll("[data-days]").forEach(x => x.classList.toggle("ghost", x !== p)); draw(); }
+    if(e.target.closest("#repDownload") && ready){
+      const csv = [["Date","Ward","Medicine sales","Avg buzz"]].concat(weekRows()).map(r => r.map(c => '"' + String(c).replace(/"/g,'""') + '"').join(",")).join("\r\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type:"text/csv" }));
+      a.download = "weekly-report-" + ago(0) + ".csv";
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+  });
+  if(isOp) $("repSearch").addEventListener("input", draw);
+})();
