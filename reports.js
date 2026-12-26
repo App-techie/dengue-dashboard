@@ -20,7 +20,7 @@
     + '<div id="repCompare"></div></div>'
     + '<div class="glass"><h3>Report</h3><div class="bar"><label>From<input type="date" id="repFrom"></label><label>To<input type="date" id="repTo"></label>'
     + (isOp ? '<label>Ward<select id="repWard"><option value="">All wards</option></select></label>' : '')
-    + '<label>Show<select id="repShow"><option value="all">All days</option><option value="data">Only days with data</option></select></label></div><div class="bar"><button type="button" class="btn" id="repDownload">Download CSV</button></div><div id="repWeek"></div></div>'
+    + '<label>Show<select id="repShow"><option value="all">All days</option><option value="data">Only days with data</option></select></label></div><div class="bar"><button type="button" class="btn" id="repDownload">Download Excel</button></div><div id="repWeek"></div></div>'
     + '<p class="muted" id="repNote"></p>';
   first.parentNode.appendChild(sec);
 
@@ -132,14 +132,56 @@
   sec.addEventListener("click", function(e){
     const p = e.target.closest("[data-days]");
     if(p){ span = Number(p.dataset.days); sec.querySelectorAll("[data-days]").forEach(x => x.classList.toggle("ghost", x !== p)); draw(); }
-    if(e.target.closest("#repDownload") && ready){
-      const csv = [["Date","Ward","Medicine sales","Avg buzz"]].concat(weekRows()).map(r => r.map(c => '"' + String(c).replace(/"/g,'""') + '"').join(",")).join("\r\n");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([csv], { type:"text/csv" }));
-      a.download = "report-" + $("repFrom").value + "-to-" + $("repTo").value + ".csv";
-      document.body.appendChild(a); a.click(); a.remove();
-    }
+    if(e.target.closest("#repDownload") && ready) downloadExcel();
   });
+  function loadExcel(){
+    if(window.ExcelJS) return Promise.resolve();
+    return new Promise((ok, fail) => {
+      const t = document.createElement("script");
+      t.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
+      t.onload = ok; t.onerror = () => { t.remove(); fail(new Error("load")); };
+      document.head.appendChild(t);
+    });
+  }
+  async function downloadExcel(){
+    const rows = weekRows(), from = $("repFrom").value, to = $("repTo").value;
+    if(!rows.length) return;
+    try{ await loadExcel(); }catch(e){ $("repNote").textContent = "Could not load the Excel library. Check the internet and try again."; return; }
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Report", { views:[{ state:"frozen", ySplit:4 }], pageSetup:{ orientation:"portrait", fitToPage:true, fitToWidth:1, fitToHeight:0, paperSize:9 } });
+    ws.columns = [{ width:16 }, { width:30 }, { width:18 }, { width:18 }];
+    const fill = c => ({ type:"pattern", pattern:"solid", fgColor:{ argb:c } });
+    const line = { style:"thin", color:{ argb:"FFD1D5DB" } };
+    ws.mergeCells("A1:D1"); ws.mergeCells("A2:D2");
+    ws.getCell("A1").value = "AedesEye Dengue Report";
+    ws.getCell("A1").font = { size:16, bold:true, color:{ argb:"FF14532D" } };
+    ws.getRow(1).height = 26;
+    const nice = t => new Date(t + "T12:00:00").toLocaleDateString("en-IN", { day:"2-digit", month:"short", year:"numeric" });
+    ws.getCell("A2").value = "Period: " + nice(from) + " to " + nice(to) + "   |   Blank cell = no data";
+    ws.getCell("A2").font = { italic:true, color:{ argb:"FF6B7280" } };
+    const head = ws.getRow(4);
+    head.values = ["Date", "Ward", "Medicine sales", "Average buzz"];
+    head.height = 22;
+    head.eachCell(c => { c.font = { bold:true, color:{ argb:"FFFFFFFF" } }; c.fill = fill("FF166534"); c.alignment = { horizontal:"center", vertical:"middle" }; });
+    rows.forEach((r, i) => {
+      const [y,m,d] = r[0].split("-").map(Number);
+      const row = ws.addRow([new Date(Date.UTC(y, m-1, d)), r[1], r[2] === "" ? null : r[2], r[3] === "" ? null : r[3]]);
+      row.height = 18;
+      for(let c = 1; c <= 4; c++){
+        const cell = row.getCell(c);
+        cell.border = { bottom:line, left:line, right:line };
+        cell.alignment = { horizontal: c === 2 ? "left" : "center", vertical:"middle" };
+        if(i % 2) cell.fill = fill("FFF0FDF4");
+      }
+      row.getCell(1).numFmt = "dd-mmm-yyyy";
+    });
+    ws.autoFilter = "A4:D" + (4 + rows.length);
+    const data = await wb.xlsx.writeBuffer();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    a.download = "AedesEye-report-" + from + "-to-" + to + ".xlsx";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
   $("repFrom").value = ago(6); $("repTo").value = ago(0);
   if(isOp) wards.forEach(w => $("repWard").add(new Option(w.name, w.name)));
   ["repFrom","repTo","repShow"].concat(isOp ? ["repWard"] : []).forEach(id => $(id).addEventListener("change", draw));
