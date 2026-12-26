@@ -314,5 +314,37 @@ body{padding:0 0 0 210px !important}
   setTimeout(load, 1500);
 })();
 </script>
+<style id="cleanUi">
+[hidden]{display:none !important}
+body>main,.wrap{max-width:960px !important}
+#shopCols{grid-template-columns:repeat(auto-fit,minmax(320px,1fr)) !important;gap:16px;align-items:stretch !important}
+#shopCols>.card{margin:0 !important;padding:22px !important}
+#shopCols h2{font-size:20px !important;margin:0 0 12px}
+#topRow{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+#topRow .note{flex:1;min-width:260px;margin:0}
+#meds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+#meds label{flex-direction:column;align-items:stretch !important;justify-content:flex-end !important;gap:6px;margin:0 !important;font-size:13px}
+#meds input{width:100% !important;box-sizing:border-box}
+#quick button{padding:7px !important}
+#shopStats .sbox{padding:14px 18px}
+#shopStats .sbox b{font-size:26px}
+</style>
+<script>
+(function(){
+  const stats = document.getElementById("shopStats"), side = document.getElementById("side");
+  if(!stats || !side) return;
+  const row = document.createElement("div");
+  row.id = "topRow";
+  stats.before(row);
+  document.querySelectorAll(".note").forEach(n => row.appendChild(n));
+  stats.hidden = true;
+  side.addEventListener("click", e => {
+    const v = e.target.dataset.v;
+    if(!v) return;
+    stats.hidden = v !== "1";
+    row.hidden = v === "1";
+  });
+})();
+</script>
 </body>
 </html>
