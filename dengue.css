@@ -26,3 +26,11 @@ input:focus,select:focus{outline:2px solid #4ade80;box-shadow:0 0 0 5px rgba(74,
 #side button.aicon:not([data-v="2"]), .sidebar button.aicon{display:flex !important;align-items:center;gap:14px;padding:13px 14px !important;margin-bottom:6px;font-size:16px !important;font-weight:600;border-radius:12px}
 @media(min-width:801px){body:has(#side){padding-left:240px !important}}
 @media(max-width:800px){#side{width:auto !important;flex-wrap:wrap}}
+/*navsize*/
+html body #side, html body .sidebar{width:260px !important;padding:22px 14px !important}
+html body #side button:not([data-v="2"]):not(#langBtn), html body .sidebar button.nav{display:flex !important;align-items:center;gap:14px;font-family:"Inter",system-ui,sans-serif !important;font-size:18px !important;font-weight:600 !important;line-height:1.3;padding:14px !important;margin:0 0 6px !important}
+html body #side button svg, html body .sidebar button.nav svg{width:24px !important;height:24px !important;flex:none}
+html body #side .brand, html body .sidebar .brand{font-size:23px !important;line-height:1.2}
+html body .brand svg{width:30px !important;height:30px !important;flex:none}
+@media(min-width:801px){html body:has(#side){padding-left:260px !important}}
+@media(max-width:800px){html body #side, html body .sidebar{width:auto !important}html body #side button, html body .sidebar button.nav{font-size:15px !important;padding:10px !important}}
