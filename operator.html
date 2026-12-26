@@ -1062,7 +1062,9 @@ document.getElementById("logoutBtn").addEventListener("click", async ()=>{
   }
   function draw(){
     const list = wards.map(w => ({w, level:getRisk(w).level})).sort((a,b) => rank[a.level] - rank[b.level]);
-    document.getElementById("monGrid").innerHTML = list.map(({w, level}) => '<div class="glass" style="padding:20px;border-radius:16px;border-left:5px solid ' + col[level] + ' !important"><div style="display:flex;justify-content:space-between;gap:8px"><strong>' + escapeHtml(w.name) + '</strong><strong style="color:' + col[level] + '">' + level + '</strong></div><small style="color:var(--muted)">' + (w.isLive ? "Live sensor" : "Demo buzz data") + '</small>' + meter("Buzz count", w.buzz, w.baseBuzz) + meter("Medicine sales", w.med, w.baseMed) + '</div>').join("");
+    const monHtml = list.map(({w, level}) => '<div class="glass" style="padding:20px;border-radius:16px;border-left:5px solid ' + col[level] + ' !important"><div style="display:flex;justify-content:space-between;gap:8px"><strong>' + escapeHtml(w.name) + '</strong><strong style="color:' + col[level] + '">' + level + '</strong></div><small style="color:var(--muted)">' + (w.isLive ? "Live sensor" : "Demo buzz data") + '</small>' + meter("Buzz count", w.buzz, w.baseBuzz) + meter("Medicine sales", w.med, w.baseMed) + '</div>').join("");
+    const grid = document.getElementById("monGrid");
+    if(grid.dataset.last !== monHtml){ grid.dataset.last = monHtml; grid.innerHTML = monHtml; }
   }
   async function loadMult(){
     const { data } = await sb.from("settings").select("risk_multiplier").eq("id",1).single();
@@ -1070,9 +1072,10 @@ document.getElementById("logoutBtn").addEventListener("click", async ()=>{
     draw();
   }
   setTimeout(loadMult, 2000);
-  setInterval(draw, 5000);
+  setInterval(draw, 20000);
   setInterval(loadMult, 60000);
 })();
 </script>
+<style>#monGrid .glass{animation:none !important}</style>
 </body>
 </html>
