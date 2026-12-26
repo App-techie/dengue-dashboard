@@ -223,8 +223,9 @@ button{font-family:Inter}
 <small style="color:var(--muted)">A ward turns RED when buzz count AND medicine sales are both above 1.5 times its baseline.</small></div>
 </div>
 <div class="glass alertform">
-<div><label for="alertWard">Ward for test alert</label><select id="alertWard"></select></div>
+<div><label for="alertWard">Ward</label><select id="alertWard"></select></div>
 <button id="testAlertBtn" class="btn" type="button"><i data-lucide="send"></i> Send test alert</button>
+<button id="sendAlertBtn" class="btn" type="button">Send alert to ward</button>
 </div>
 <div class="glass tablewrap">
 <table class="log">
@@ -647,6 +648,23 @@ async function autoAlerts(){
 }
 setTimeout(autoAlerts, 4000);
 setInterval(autoAlerts, 60000);
+document.getElementById("sendAlertBtn").addEventListener("click", async function(){
+  const btn = this;
+  const w = wards.find(x => x.id === Number(document.getElementById("alertWard").value));
+  if(!w || !confirm("Send a real alert to " + w.name + "?")) return;
+  btn.disabled = true;
+  const live = w.isLive && w.buzz !== null && w.med !== null;
+  const { error } = await sb.from("alerts").insert({
+    ward_name: w.name, level: "High", is_test: false,
+    message: "Alert from the operator for " + w.name + ". Please send the fogging team and check for standing water.",
+    buzz: live ? Number(w.buzz) : null, sales: live ? Number(w.med) : null,
+    action: "Send fogging team and alert local residents."
+  });
+  btn.disabled = false;
+  if(error){ toast(error.message || "Could not send the alert.", true); return; }
+  toast("Alert sent to " + w.name);
+  loadAlerts();
+});
 document.getElementById("testAlertBtn").addEventListener("click", async ()=>{
   const btn=document.getElementById("testAlertBtn");
   const w=wards.find(x=>x.id===Number(document.getElementById("alertWard").value));

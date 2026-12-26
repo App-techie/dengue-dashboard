@@ -411,5 +411,6 @@ init();
 })();
 </script>
 <style id="noAll">html body .sidebar button.nav[data-go="secAll"], #secAll{display:none !important}</style>
+<script>setInterval(function(){ if(profile && !document.querySelector("#alertList button:disabled")) loadAlerts(); }, 15000);</script>
 </body>
 </html>
