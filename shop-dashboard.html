@@ -524,5 +524,31 @@ body>main,.wrap{max-width:960px !important}
 })();
 </script>
 <style id="noCsv">#csvBtn{display:none !important}</style>
+<style id="ui3">
+#side button[data-v="2"], #topRow .note:nth-child(2), #csvBtn{display:none !important}
+#side{background:rgba(8,14,26,.85)}
+#side::before{content:"Dengue Alert";display:block;font:700 19px "Space Grotesk",sans-serif;padding:4px 12px 20px;color:var(--text)}
+#side button{font-size:15px !important}
+#side button::before{display:inline-block;width:28px}
+#side button[data-v="0"]::before{content:"\1F4DD"}
+#side button[data-v="1"]::before{content:"\1F4C8"}
+#side button[data-v="3"]::before{content:"\1F464"}
+#side button[data-v="4"]::before{content:"\1F4CA"}
+#side button.on{box-shadow:inset 4px 0 0 #2dd4bf}
+#topRow .note{border-left:4px solid #2dd4bf;background:rgba(45,212,191,.07)}
+#shopCols>.card, #repCard, #profileCard, #shopStats .sbox{background:rgba(255,255,255,.045) !important;border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#shopCols h2, #repCard h2, #profileCard h2{padding-bottom:10px;border-bottom:1px solid var(--line);margin:0 0 16px !important;font-size:20px !important}
+#shopStats .sbox{border-top:3px solid #2dd4bf}
+#bars{justify-content:flex-start;gap:18px !important}
+#bars div{max-width:64px}
+#shopCols table th, #repCard th{background:rgba(45,212,191,.12);color:var(--text)}
+#shopCols table td, #shopCols table th, #repCard td, #repCard th{padding:11px 14px !important}
+#shopCols table tr:nth-child(even) td, #repCard tr:nth-child(odd) td{background:rgba(255,255,255,.03)}
+#repCard, #profileCard{padding:24px !important}
+#profileCard{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+#profileCard h2{grid-column:1/-1;margin:0 !important}
+#profileCard p{margin:0;padding:14px 16px;border:1px solid var(--line);border-radius:12px}
+#profileCard strong{font-size:18px;margin-top:4px;overflow-wrap:anywhere}
+</style>
 </body>
 </html>
