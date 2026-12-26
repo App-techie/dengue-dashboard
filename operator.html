@@ -1008,5 +1008,40 @@ document.getElementById("logoutBtn").addEventListener("click", async ()=>{
 })();
 </script>
 <link rel="stylesheet" href="dengue.css"><script src="dengue.js"></script>
+<style id="shopCleanCss">
+#shopsSection > :not(h1):not(.sub):not(.summary):not(#shopClean){display:none !important}
+#shopClean{margin-top:20px;padding:8px 20px;overflow-x:auto}
+#shopClean table{width:100%;border-collapse:collapse;font-size:15px}
+#shopClean th,#shopClean td{padding:16px 12px;text-align:center;border-bottom:1px solid rgba(134,239,172,.12);white-space:nowrap}
+#shopClean th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+#shopClean th:first-child,#shopClean td:first-child{text-align:left}
+#shopClean tr:last-child td{border-bottom:0}
+#shopClean small{display:block;color:var(--muted);margin-top:3px}
+#shopClean .tagx{display:inline-block;padding:4px 14px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid currentColor}
+</style>
+<script>
+(function(){
+  const card = document.createElement("div");
+  card.id = "shopClean";
+  card.className = "glass";
+  document.getElementById("shopsSection").appendChild(card);
+  const col = {Enough:"#4ade80", Low:"#fbbf24", Out:"#f87171"};
+  async function load(){
+    const sh = await sb.from("profiles").select("id,shop_name,ward").eq("role","shop").eq("status","approved").order("shop_name");
+    const sa = await sb.from("shop_sales").select("shop_id,units,items").eq("sale_date", todayStr());
+    const st = await sb.from("shop_stock").select("shop_id,medicine,status");
+    if(sh.error || sa.error || st.error){ card.textContent = "Could not load shops."; return; }
+    const rows = sh.data.map(p => {
+      const s = sa.data.find(x => x.shop_id === p.id);
+      const sold = n => s && s.items ? Number(s.items[n] || 0) : "-";
+      const stock = m => { const r = st.data.find(x => x.shop_id === p.id && x.medicine === m); return r ? '<span class="tagx" style="color:'+col[r.status]+'">'+escapeHtml(r.status)+'</span>' : "-"; };
+      return "<tr><td><strong>"+escapeHtml(p.shop_name||"Shop")+"</strong><small>"+escapeHtml(p.ward||"No ward")+"</small></td><td>"+sold("Paracetamol")+"</td><td>"+sold("ORS")+"</td><td>"+sold("Other fever medicine")+"</td><td>"+(s ? "<strong>"+Number(s.units)+"</strong>" : '<span class="tagx" style="color:#fbbf24">Pending</span>')+"</td><td>"+stock("Paracetamol")+"</td><td>"+stock("ORS")+"</td></tr>";
+    }).join("");
+    card.innerHTML = "<table><thead><tr>" + ["Shop","Paracetamol sold","ORS sold","Other sold","Total today","Paracetamol stock","ORS stock"].map(h => "<th>"+h+"</th>").join("") + "</tr></thead><tbody>" + (rows || '<tr><td colspan="7">No approved shops yet.</td></tr>') + "</tbody></table>";
+  }
+  setTimeout(load, 1500);
+  setInterval(load, 30000);
+})();
+</script>
 </body>
 </html>
