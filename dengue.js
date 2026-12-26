@@ -54,3 +54,11 @@
   new MutationObserver(update).observe(h1, watch);
   update();
 })();
+(function aedesTag(){
+  const h1 = document.querySelector("h1");
+  if(!document.getElementById("aware") || !h1) return;
+  const p = document.createElement("p");
+  p.textContent = "See the outbreak before it bites.";
+  p.style.cssText = "font-size:20px;font-weight:700;color:#a3e635;margin:6px 0";
+  h1.after(p);
+})();
