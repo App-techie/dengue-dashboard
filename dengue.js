@@ -32,3 +32,25 @@
   }
   requestAnimationFrame(draw);
 })();
+(function pageTitle(){
+  const side = document.querySelector("#side, .sidebar"), h1 = document.querySelector("h1");
+  if(!side || !h1 || document.querySelector(".page-title")) return;
+  let shop = null, last = "";
+  if(side.id === "side"){
+    shop = document.createElement("div");
+    shop.dataset.keep = "1";
+    shop.style.cssText = "font-size:14px;font-weight:700;color:#86efac;margin-bottom:2px";
+    h1.before(shop);
+  }
+  function update(){
+    const b = side.querySelector("button.active, button.on");
+    if(!b) return;
+    if(shop && h1.textContent !== last && shop.textContent !== h1.textContent) shop.textContent = h1.textContent;
+    last = b.textContent.trim();
+    if(h1.textContent !== last) h1.textContent = last;
+  }
+  const watch = { childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:["class"] };
+  new MutationObserver(update).observe(side, watch);
+  new MutationObserver(update).observe(h1, watch);
+  update();
+})();
