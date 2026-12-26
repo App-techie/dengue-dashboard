@@ -13,20 +13,20 @@
 <script src="https://unpkg.com/deck.gl@9.0.38/dist.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <style>
-:root{--bg:#050b16;--panel:rgba(255,255,255,0.06);--line:rgba(255,255,255,0.12);--text:#e8f0f8;--muted:#9bb0c4;--accent:#2dd4bf;--green:#34d399;--amber:#fbbf24;--red:#f87171}
+:root{--bg:#05160b;--panel:rgba(255,255,255,0.06);--line:rgba(255,255,255,0.12);--text:#e8f8ee;--muted:#9bc4aa;--accent:#2dd46b;--green:#34d399;--amber:#fbbf24;--red:#f87171}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;color:var(--text);background:var(--bg);min-height:100vh;overflow-x:hidden}
-body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 15% 10%,rgba(45,212,191,.18),transparent 60%),radial-gradient(800px 500px at 90% 90%,rgba(56,100,255,.16),transparent 60%);animation:aurora 18s ease-in-out infinite alternate}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 15% 10%,rgba(45,212,107,.18),transparent 60%),radial-gradient(800px 500px at 90% 90%,rgba(56,255,130,.16),transparent 60%);animation:aurora 18s ease-in-out infinite alternate}
 body::after{content:"";position:fixed;inset:0;z-index:-1;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:28px 28px}
 @keyframes aurora{to{transform:translate(30px,-20px) scale(1.08)}}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
 .layout{display:flex;min-height:100vh}
-.sidebar{width:248px;padding:22px 14px;border-right:1px solid var(--line);background:rgba(8,14,26,.7);backdrop-filter:blur(18px);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px}
+.sidebar{width:248px;padding:22px 14px;border-right:1px solid var(--line);background:rgba(8,26,15,.7);backdrop-filter:blur(18px);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px}
 .brand{display:flex;align-items:center;gap:10px;padding:6px 10px 20px;font-family:"Space Grotesk";font-weight:700;font-size:18px}
 .brand i{color:var(--accent)}
 .nav{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border:0;border-radius:12px;background:none;color:var(--muted);font:500 15px Inter;cursor:pointer;text-align:left;position:relative}
 .nav:hover{background:var(--panel);color:var(--text)}
-.nav.active{background:rgba(45,212,191,.1);color:var(--text)}
+.nav.active{background:rgba(45,212,107,.1);color:var(--text)}
 .nav.active::before{content:"";position:absolute;left:-14px;top:8px;bottom:8px;width:4px;border-radius:4px;background:var(--accent);box-shadow:0 0 12px var(--accent)}
 .nav i{width:20px;height:20px}
 .main{flex:1;min-width:0;padding:0 28px 40px}
@@ -50,15 +50,15 @@ h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
 .pill.med{color:var(--amber)}
 .pill.low{color:var(--green)}
 button{font-family:Inter}
-.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:600;font-size:14px;cursor:pointer;color:#04121a;background:var(--accent);transition:transform .15s,box-shadow .15s}
-.btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(45,212,191,.35)}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:600;font-size:14px;cursor:pointer;color:#041a0c;background:var(--accent);transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(45,212,107,.35)}
 .btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--line)}
 .btn.ok{background:var(--green)}.btn.no{background:var(--red)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .req{padding:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px;transition:opacity .3s,transform .3s}
 .req.out{opacity:0;transform:translateX(40px)}
-.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),#3b82f6);color:#04121a;font:700 18px "Space Grotesk"}
+.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),#3bf680);color:#041a0c;font:700 18px "Space Grotesk"}
 .req .info{flex:1;min-width:200px}
 .req .info small{color:var(--muted)}
 .section{display:none;animation:fade .3s}
@@ -68,7 +68,7 @@ button{font-family:Inter}
 .skel{height:84px;border-radius:18px;margin-bottom:14px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.1),rgba(255,255,255,.04));background-size:200% 100%;animation:shim 1.4s infinite}
 @keyframes shim{to{background-position:-200% 0}}
 #toasts{position:fixed;top:18px;right:18px;display:flex;flex-direction:column;gap:10px;z-index:50}
-.toast{padding:14px 18px;border-radius:12px;background:#0d1a2b;border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.5);animation:fade .25s}
+.toast{padding:14px 18px;border-radius:12px;background:#0d2b18;border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.5);animation:fade .25s}
 .toast.err{border-color:var(--red)}
 .sr{position:absolute;left:-9999px}
 .mapwrap{display:grid;grid-template-columns:1fr 340px;gap:16px}
@@ -81,17 +81,17 @@ button{font-family:Inter}
 .kv div small{display:block;color:var(--muted);font-size:13px}
 .kv div strong{font-size:17px}
 .chartbox{height:130px;margin:10px 0}
-.action{padding:12px;border-radius:12px;background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.35);font-size:15px}
+.action{padding:12px;border-radius:12px;background:rgba(45,212,107,.1);border:1px solid rgba(45,212,107,.35);font-size:15px}
 .sidecol{display:flex;flex-direction:column;gap:14px}
 .wardlist{padding:14px}
 .filters{display:flex;gap:8px;margin-bottom:10px}
 .filters input,.filters select{padding:10px 12px;font-size:15px;color:var(--text);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;font-family:Inter}
 .filters input{flex:1;min-width:0}
-.filters select option{background:#0b1626;color:var(--text)}
+.filters select option{background:#0b2615;color:var(--text)}
 #wardItems{list-style:none;margin:0;padding:0;max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
 .witem{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);font:500 14px Inter;cursor:pointer;text-align:left}
-.witem:hover{border-color:var(--accent);background:rgba(45,212,191,.08)}
-.witem.sel{border-color:var(--accent);background:rgba(45,212,191,.14)}
+.witem:hover{border-color:var(--accent);background:rgba(45,212,107,.08)}
+.witem.sel{border-color:var(--accent);background:rgba(45,212,107,.14)}
 .wcount{color:var(--muted);font-size:13px;margin:8px 0 0}
 @media(max-width:1000px){.mapwrap{grid-template-columns:1fr}}
 @media(max-width:800px){.sidebar{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;height:auto;flex-direction:row;justify-content:space-around;padding:8px;z-index:20;border-right:0;border-top:1px solid var(--line)}.brand,.nav span{display:none}.nav.active::before{display:none}.main{padding:0 16px 90px}}
@@ -100,7 +100,7 @@ button{font-family:Inter}
 #alertsSection .rule i,#alertsSection .rule svg{flex:none;width:24px;height:24px;color:var(--red)}
 #alertsSection .rule div{flex:1}
 #alertsSection .alertbar{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px}
-#alertsSection .alertbar select{padding:11px 14px;font-size:15px;color:var(--text);background:#0b1626;border:1px solid var(--line);border-radius:10px;font-family:Inter,sans-serif;min-width:220px}
+#alertsSection .alertbar select{padding:11px 14px;font-size:15px;color:var(--text);background:#0b2615;border:1px solid var(--line);border-radius:10px;font-family:Inter,sans-serif;min-width:220px}
 #alertsSection .alertbar .btn{margin:0;display:inline-flex;align-items:center;gap:8px;width:auto}
 #alertsSection table{width:100%;border-collapse:collapse;font-size:15px}
 #alertsSection th,#alertsSection td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
@@ -111,8 +111,8 @@ button{font-family:Inter}
 #alertsSection .alertform{display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:14px;padding:18px;margin-bottom:16px}
 #alertsSection .alertform > div{display:flex;flex-direction:column;gap:6px}
 #alertsSection .alertform label{font-size:14px;font-weight:600;color:var(--muted);margin:0}
-#alertsSection .alertform select{padding:11px 14px;font-size:15px;color:var(--text);background:#0b1626;border:1px solid var(--line);border-radius:10px;font-family:Inter,sans-serif;min-width:240px}
-#alertsSection .alertform select option{background:#0b1626;color:var(--text)}
+#alertsSection .alertform select{padding:11px 14px;font-size:15px;color:var(--text);background:#0b2615;border:1px solid var(--line);border-radius:10px;font-family:Inter,sans-serif;min-width:240px}
+#alertsSection .alertform select option{background:#0b2615;color:var(--text)}
 #alertsSection .alertform .btn{display:inline-flex;align-items:center;gap:8px;width:auto;margin:0}
 #alertsSection .tablewrap{overflow-x:auto}
 #alertsSection table.log{width:100%;border-collapse:collapse;font-size:15px}
@@ -450,13 +450,13 @@ function drawMiniChart(w){
   miniChart=new Chart(ctx,{
     type:"line",
     data:{labels:labels,datasets:[
-      {label:"Buzz",data:buzz,borderColor:"#2dd4bf",borderWidth:2,pointRadius:0,tension:.35,spanGaps:true},
+      {label:"Buzz",data:buzz,borderColor:"#2dd46b",borderWidth:2,pointRadius:0,tension:.35,spanGaps:true},
       {label:"Sales",data:med,borderColor:"#f87171",borderWidth:2,pointRadius:0,tension:.35,spanGaps:true}
     ]},
     options:{responsive:true,maintainAspectRatio:false,animation:reduceMotion?false:{duration:400},
-      plugins:{legend:{labels:{color:"#e8f0f8",boxWidth:12}}},
-      scales:{x:{ticks:{color:"#9bb0c4",maxTicksLimit:5},grid:{color:"rgba(255,255,255,.06)"}},
-              y:{beginAtZero:true,ticks:{color:"#9bb0c4"},grid:{color:"rgba(255,255,255,.06)"}}}}
+      plugins:{legend:{labels:{color:"#e8f8ee",boxWidth:12}}},
+      scales:{x:{ticks:{color:"#9bc4aa",maxTicksLimit:5},grid:{color:"rgba(255,255,255,.06)"}},
+              y:{beginAtZero:true,ticks:{color:"#9bc4aa"},grid:{color:"rgba(255,255,255,.06)"}}}}
   });
 }
 

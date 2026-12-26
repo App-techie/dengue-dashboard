@@ -133,7 +133,7 @@ body>main,.wrap{max-width:1100px !important;margin:0 auto !important;padding:24p
 #shopCols{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
 #bars{display:flex;gap:10px;align-items:flex-end;height:160px;margin:10px 0 18px}
 #bars div{flex:1;text-align:center;font-size:12px;color:var(--muted)}
-#bars i{display:block;background:#2dd4bf;border-radius:8px 8px 0 0;margin:4px 0}
+#bars i{display:block;background:#2dd46b;border-radius:8px 8px 0 0;margin:4px 0}
 #quick{display:flex;gap:8px;margin-top:10px}
 #quick button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
 </style>
@@ -177,7 +177,7 @@ body>main,.wrap{max-width:1100px !important;margin:0 auto !important;padding:24p
 body{padding:0 0 0 210px !important}
 #side{position:fixed;left:0;top:0;bottom:0;width:210px;padding:22px 12px;border-right:1px solid var(--line);box-sizing:border-box}
 #side button{display:block;width:100%;text-align:left;padding:12px;margin-bottom:6px;border:0;border-radius:10px;background:none;color:var(--muted);font-size:16px;cursor:pointer}
-#side button.on{background:rgba(45,212,191,.12);color:var(--text)}
+#side button.on{background:rgba(45,212,107,.12);color:var(--text)}
 .note{border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:14px}
 #meds label{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #meds input{width:110px;margin:0}
@@ -282,7 +282,7 @@ body{padding:0 0 0 210px !important}
   const colour = {Enough:"#34d399", Low:"#fbbf24", Out:"#f87171"};
   const user = async () => (await sb.auth.getSession()).data.session?.user.id;
   let rows = [];
-  function paint(m, s){ card.querySelectorAll('[data-m="'+m+'"] button').forEach(b => { const on = b.dataset.s === s; b.style.background = on ? colour[s] : "none"; b.style.color = on ? "#06121a" : "var(--text)"; }); }
+  function paint(m, s){ card.querySelectorAll('[data-m="'+m+'"] button').forEach(b => { const on = b.dataset.s === s; b.style.background = on ? colour[s] : "none"; b.style.color = on ? "#061a0d" : "var(--text)"; }); }
   async function load(){
     const id = await user();
     if(!id) return;
@@ -426,7 +426,7 @@ body>main,.wrap{max-width:960px !important}
   side.insertBefore(nav, document.getElementById("langBtn"));
   const card = document.createElement("div");
   card.id = "repCard"; card.className = "note"; card.hidden = true;
-  const ctl = 'style="padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b1626;color:var(--text);width:auto;margin:0"';
+  const ctl = 'style="padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b2615;color:var(--text);width:auto;margin:0"';
   card.innerHTML = '<h2>Reports</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><select id="repType" '+ctl+'><option value="week">Weekly</option><option value="month">Monthly</option><option value="year">Yearly</option></select><input type="date" id="repDate" '+ctl+'><button type="button" id="repGet" class="btn" style="width:auto;margin:0">Download Excel</button></div><p id="repInfo" class="muted"></p><div id="repTable" style="overflow-x:auto"></div>';
   cols.before(card);
   const type = card.querySelector("#repType"), pick = card.querySelector("#repDate"), info = card.querySelector("#repInfo");
@@ -465,11 +465,11 @@ body>main,.wrap{max-width:960px !important}
       if(fill) c.fill = {type:"pattern", pattern:"solid", fgColor:{argb:fill}};
     });
     ws.getRow(4).values = [first, ...head.slice(1)];
-    style(ws.getRow(4), "FF0F766E", true, true);
-    data.forEach((r,i) => style(ws.addRow(r), i%2 ? "FFF0FDFA" : null, false));
+    style(ws.getRow(4), "FF15803D", true, true);
+    data.forEach((r,i) => style(ws.addRow(r), i%2 ? "FFF0FDF4" : null, false));
     const end = 4 + data.length;
     const total = ws.addRow(["TOTAL", ...["B","C","D","E"].map((L,i) => ({formula:"SUM("+L+"5:"+L+end+")", result:data.reduce((a,r) => a + (r[i+1]||0), 0)}))]);
-    style(total, "FFCCFBF1", true);
+    style(total, "FFDCFCE7", true);
   }
   card.querySelector("#repGet").addEventListener("click", async () => {
     await load();
@@ -513,7 +513,7 @@ body>main,.wrap{max-width:960px !important}
   sel.id = "langDrop";
   sel.dataset.keep = "1";
   sel.setAttribute("aria-label", "Language");
-  sel.style.cssText = "width:auto;margin:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0b1626;color:var(--text)";
+  sel.style.cssText = "width:auto;margin:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0b2615;color:var(--text)";
   sel.add(new Option("English", "en"));
   sel.add(new Option("தமிழ்", "ta"));
   const now = () => btn.textContent === "English" ? "ta" : "en";
@@ -526,7 +526,7 @@ body>main,.wrap{max-width:960px !important}
 <style id="noCsv">#csvBtn{display:none !important}</style>
 <style id="ui3">
 #side button[data-v="2"], #topRow .note:nth-child(2), #csvBtn{display:none !important}
-#side{background:rgba(8,14,26,.85)}
+#side{background:rgba(8,26,15,.85)}
 #side::before{content:"Dengue Alert";display:block;font:700 19px "Space Grotesk",sans-serif;padding:4px 12px 20px;color:var(--text)}
 #side button{font-size:15px !important}
 #side button::before{display:inline-block;width:28px}
@@ -534,14 +534,14 @@ body>main,.wrap{max-width:960px !important}
 #side button[data-v="1"]::before{content:"\1F4C8"}
 #side button[data-v="3"]::before{content:"\1F464"}
 #side button[data-v="4"]::before{content:"\1F4CA"}
-#side button.on{box-shadow:inset 4px 0 0 #2dd4bf}
-#topRow .note{border-left:4px solid #2dd4bf;background:rgba(45,212,191,.07)}
+#side button.on{box-shadow:inset 4px 0 0 #2dd46b}
+#topRow .note{border-left:4px solid #2dd46b;background:rgba(45,212,107,.07)}
 #shopCols>.card, #repCard, #profileCard, #shopStats .sbox{background:rgba(255,255,255,.045) !important;border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #shopCols h2, #repCard h2, #profileCard h2{padding-bottom:10px;border-bottom:1px solid var(--line);margin:0 0 16px !important;font-size:20px !important}
-#shopStats .sbox{border-top:3px solid #2dd4bf}
+#shopStats .sbox{border-top:3px solid #2dd46b}
 #bars{justify-content:flex-start;gap:18px !important}
 #bars div{max-width:64px}
-#shopCols table th, #repCard th{background:rgba(45,212,191,.12);color:var(--text)}
+#shopCols table th, #repCard th{background:rgba(45,212,107,.12);color:var(--text)}
 #shopCols table td, #shopCols table th, #repCard td, #repCard th{padding:11px 14px !important}
 #shopCols table tr:nth-child(even) td, #repCard tr:nth-child(odd) td{background:rgba(255,255,255,.03)}
 #repCard, #profileCard{padding:24px !important}
