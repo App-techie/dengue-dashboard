@@ -173,5 +173,99 @@ body>main,.wrap{max-width:1100px !important;margin:0 auto !important;padding:24p
   draw();
 })();
 </script>
+<style>
+body{padding:0 0 0 210px !important}
+#side{position:fixed;left:0;top:0;bottom:0;width:210px;padding:22px 12px;border-right:1px solid var(--line);box-sizing:border-box}
+#side button{display:block;width:100%;text-align:left;padding:12px;margin-bottom:6px;border:0;border-radius:10px;background:none;color:var(--muted);font-size:16px;cursor:pointer}
+#side button.on{background:rgba(45,212,191,.12);color:var(--text)}
+.note{border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:14px}
+#meds label{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#meds input{width:110px;margin:0}
+@media(max-width:800px){body{padding:0 !important}#side{position:static;width:auto;display:flex}}
+</style>
+<script>
+(function(){
+  const stats = document.getElementById("shopStats"), cols = document.getElementById("shopCols");
+  if(!stats || !cols) return;
+  const form = cols.children[0], hist = cols.children[1];
+  const total = form.querySelector("input[type=number], input[inputmode=numeric]");
+  const el = (tag, html, cls) => { const e = document.createElement(tag); e.innerHTML = html; if(cls) e.className = cls; return e; };
+  const day = () => new Date().toLocaleDateString("en-CA");
+  const remind = el("div","","note"), area = el("div","Checking your area...","note");
+  stats.before(remind, area);
+  const names = ["Paracetamol","ORS","Other fever medicine"];
+  const meds = el("div", names.map(n => '<label>'+n+'<input type="number" min="0" data-med="'+n+'" placeholder="0"></label>').join(""));
+  meds.id = "meds";
+  (total.previousElementSibling || total).before(meds);
+  const boxes = [...meds.querySelectorAll("input")];
+  meds.addEventListener("input", () => { total.value = boxes.reduce((s,b) => s + (Number(b.value)||0), 0); total.dispatchEvent(new Event("input",{bubbles:true})); });
+
+  const side = el("nav", ["Today","History","Area status"].map((n,i) => '<button type="button" data-v="'+i+'">'+n+'</button>').join(""));
+  side.id = "side"; document.body.appendChild(side);
+  function show(v){
+    remind.hidden = form.hidden = v !== 0;
+    stats.style.display = v === 2 ? "none" : "";
+    hist.hidden = v !== 1; area.hidden = v === 1;
+    side.querySelectorAll("button").forEach(b => b.classList.toggle("on", Number(b.dataset.v) === v));
+  }
+  side.addEventListener("click", e => { if(e.target.dataset.v) show(Number(e.target.dataset.v)); });
+  show(0);
+
+  let uid, ward = "", avg = 0, filled = false;
+  async function refresh(){
+    const { data:s } = await sb.auth.getSession();
+    if(!s.session) return;
+    uid = s.session.user.id;
+    const from = new Date(); from.setDate(from.getDate()-6);
+    const { data:rows, error } = await sb.from("shop_sales").select("sale_date, units, items").eq("shop_id",uid).gte("sale_date", from.toLocaleDateString("en-CA"));
+    if(error) return;
+    const today = rows.find(r => r.sale_date === day());
+    const past = rows.filter(r => r.sale_date !== day());
+    avg = past.length ? past.reduce((a,r) => a + r.units, 0) / past.length : 0;
+    remind.innerHTML = (today ? '<strong style="color:#34d399">Today is submitted.</strong>' : '<strong style="color:#fbbf24">Today’s entry is missing.</strong>') + ' Days submitted this week: ' + rows.length + ' of 7';
+    if(!filled && today && today.items){ boxes.forEach(b => b.value = today.items[b.dataset.med] ?? ""); filled = true; }
+    const p = await sb.from("profiles").select("ward").eq("id",uid).single();
+    ward = (p.data && p.data.ward) || "";
+    risk();
+  }
+  async function risk(){
+    const id = Number((ward.match(/Ward (\d)/)||[])[1]);
+    const base = {1:[20,15,null,null],2:[18,14,32,26],3:[22,18,38,20],4:[15,12,14,11],5:[25,20,28,35],6:[16,15,17,14]}[id];
+    const r = await sb.rpc("my_ward_status");
+    if(!base || r.error || !r.data.length){ area.textContent = "Area status is not available."; return; }
+    const m = Number(r.data[0].mult);
+    let buzz = base[2], med = base[3];
+    if(id === 1){
+      try{
+        const feeds = (await (await fetch("https://api.thingspeak.com/channels/3627947/feeds.json?api_key=9DRF3POA69CZVLT8&results=50",{cache:"no-store"})).json()).feeds || [];
+        const last = f => { const x = [...feeds].reverse().find(y => y[f]); return x ? Number(x[f]) : null; };
+        buzz = last("field1"); med = last("field5");
+      }catch(e){}
+    }
+    const bh = buzz !== null && buzz > base[0]*m;
+    const sh = r.data[0].sales_high ?? (med !== null && med > base[1]*m);
+    const level = bh && sh ? "High" : (bh || sh ? "Medium" : "Low");
+    const col = {High:"#f87171",Medium:"#fbbf24",Low:"#34d399"}[level];
+    area.style.borderColor = col;
+    area.innerHTML = ward.replace(/</g,"") + ': <strong style="color:'+col+'">'+level+' risk</strong>' + (buzz === null ? ' (no sensor data yet)' : '') + '<br><span class="muted">Your daily entry helps decide this.</span>';
+  }
+
+  document.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if(!b || !form.contains(b) || !/submit|update/i.test(b.textContent)) return;
+    const n = Number(total.value);
+    if(avg > 0 && n > avg*2 && !confirm(n+" is much higher than your usual "+Math.round(avg)+". Submit anyway?")){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+    const items = {}; boxes.forEach(x => items[x.dataset.med] = Number(x.value)||0);
+    const sum = Object.values(items).reduce((a,c) => a+c, 0);
+    setTimeout(async () => {
+      if(sum === n) await sb.from("shop_sales").update({ items }).eq("shop_id",uid).eq("sale_date",day()).eq("units",n);
+      refresh();
+    }, 2500);
+  }, true);
+
+  setTimeout(refresh, 1200);
+  setInterval(refresh, 60000);
+})();
+</script>
 </body>
 </html>
