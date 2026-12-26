@@ -40,7 +40,15 @@
 
         <div id="officialFields" class="role-fields">
           <label for="ward">Assigned Ward / Zone</label>
-          <input id="ward" type="text" placeholder="e.g. Zone 8 - Anna Nagar" />
+          <select id="ward">
+<option value="">Select ward</option>
+<option>Ward 1 - Koyambedu</option>
+<option>Ward 2 - Anna Nagar</option>
+<option>Ward 3 - T. Nagar</option>
+<option>Ward 4 - Adyar</option>
+<option>Ward 5 - Velachery</option>
+<option>Ward 6 - Mylapore</option>
+</select>
         </div>
 
         <div id="shopFields" class="role-fields">
@@ -150,6 +158,7 @@
       const password = Array.from(crypto.getRandomValues(new Uint8Array(24))).map((b) => b.toString(16).padStart(2, "0")).join("") + "Aa1!";
 
       if (!role) return showStatus("Please select a role.", true);
+      if (role === "official" && !document.getElementById("ward").value) return showStatus("Please select your ward.", true);
       if (role === "shop" && !document.getElementById("shopWard").value) return showStatus("Please select the shop ward.", true);
       if (!usernameAvailable) return showStatus("Please choose an available username.", true);
       if (!turnstileToken) return showStatus("Please complete the Turnstile verification.", true);
