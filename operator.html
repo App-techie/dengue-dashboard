@@ -161,6 +161,7 @@ button{font-family:Inter}
 <button class="nav active" data-go="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
 <button class="nav" data-go="mapSection"><i data-lucide="map"></i><span>Live map</span></button>
 <button class="nav" data-go="alertsSection"><i data-lucide="bell"></i><span>Alerts</span></button>
+<button class="nav" data-go="monitorSection"><i data-lucide="radar"></i><span>Ward monitor</span></button>
 <button class="nav" data-go="deviceSection"><i data-lucide="cpu"></i><span>Device health</span></button>
 <button class="nav" data-go="shopsSection"><i data-lucide="pill"></i><span>Medical shops</span></button>
 <button class="nav" data-go="settingsSection"><i data-lucide="settings"></i><span>Settings</span></button>
@@ -238,6 +239,11 @@ button{font-family:Inter}
 <h1 class="page-title">Device health</h1>
 <p class="sub">Ward 1 sensor box, checked every 30 seconds.</p>
 <div class="glass" id="devHealth" style="padding:20px;border-radius:16px">Checking...</div>
+</section>
+<section id="monitorSection" class="section">
+<h1 class="page-title">Ward monitor</h1>
+<p class="sub">Buzz count and medicine sales against each ward's flag limit.</p>
+<div id="monGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">Loading...</div>
 </section>
 <section id="shopsSection" class="section">
 <h1 class="page-title">Medical shops</h1>
@@ -1041,6 +1047,31 @@ document.getElementById("logoutBtn").addEventListener("click", async ()=>{
   }
   setTimeout(load, 1500);
   setInterval(load, 30000);
+})();
+</script>
+<script>
+(function(){
+  let mult = 1.5;
+  const col = {High:"#f87171", Medium:"#fbbf24", Low:"#4ade80"};
+  const rank = {High:0, Medium:1, Low:2};
+  function meter(label, value, base){
+    const has = value !== null && value !== undefined && value !== "";
+    const limit = base * mult, over = has && Number(value) > limit;
+    const width = has ? Math.min(100, Number(value) / (limit * 1.5) * 100) : 0;
+    return '<div style="margin-top:14px"><div style="display:flex;justify-content:space-between"><span>' + label + '</span><strong style="color:' + (over ? "#f87171" : "inherit") + '">' + (has ? Number(value) : "No data") + ' / ' + Math.round(limit) + '</strong></div><div style="height:8px;border-radius:8px;background:rgba(255,255,255,.1);margin-top:6px"><div style="height:8px;border-radius:8px;width:' + width + '%;background:' + (over ? "#f87171" : "#4ade80") + '"></div></div></div>';
+  }
+  function draw(){
+    const list = wards.map(w => ({w, level:getRisk(w).level})).sort((a,b) => rank[a.level] - rank[b.level]);
+    document.getElementById("monGrid").innerHTML = list.map(({w, level}) => '<div class="glass" style="padding:20px;border-radius:16px;border-left:5px solid ' + col[level] + ' !important"><div style="display:flex;justify-content:space-between;gap:8px"><strong>' + escapeHtml(w.name) + '</strong><strong style="color:' + col[level] + '">' + level + '</strong></div><small style="color:var(--muted)">' + (w.isLive ? "Live sensor" : "Demo buzz data") + '</small>' + meter("Buzz count", w.buzz, w.baseBuzz) + meter("Medicine sales", w.med, w.baseMed) + '</div>').join("");
+  }
+  async function loadMult(){
+    const { data } = await sb.from("settings").select("risk_multiplier").eq("id",1).single();
+    if(data) mult = Number(data.risk_multiplier) || 1.5;
+    draw();
+  }
+  setTimeout(loadMult, 2000);
+  setInterval(draw, 5000);
+  setInterval(loadMult, 60000);
 })();
 </script>
 </body>
