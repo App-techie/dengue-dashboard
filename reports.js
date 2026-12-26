@@ -13,12 +13,14 @@
 
   const sec = document.createElement("section");
   sec.id = "reportSection"; sec.className = cls;
-  sec.innerHTML = '<style>#reportSection .glass{padding:20px;margin-bottom:16px;overflow-x:auto}#reportSection table{width:100%;border-collapse:collapse;font-size:15px}#reportSection th,#reportSection td{padding:10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}#reportSection th:first-child,#reportSection td:first-child{text-align:left}#reportSection .bar{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}#reportSection .bar button{width:auto;margin:0;padding:9px 16px}#reportSection input{max-width:320px;padding:10px 14px;color:var(--text);background:#0b2615;border:1px solid var(--line);border-radius:10px;font:inherit}</style>'
+  sec.innerHTML = '<style>#reportSection .glass{padding:20px;margin-bottom:16px;overflow-x:auto}#reportSection table{width:100%;border-collapse:collapse;font-size:15px}#reportSection th,#reportSection td{padding:10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}#reportSection th:first-child,#reportSection td:first-child{text-align:left}#reportSection .bar{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}#reportSection .bar button{width:auto;margin:0;padding:9px 16px}#reportSection label{margin:0;font-size:13px}#reportSection label input,#reportSection label select{display:block;width:auto;margin-top:4px}#reportSection select,#reportSection input{max-width:320px;padding:10px 14px;color:var(--text);background:#0b2615;border:1px solid var(--line);border-radius:10px;font:inherit}</style>'
     + '<div class="glass"><h3>Compare with the previous period</h3><div class="bar">'
     + '<button type="button" class="btn" data-days="7">Week</button><button type="button" class="btn ghost" data-days="30">Month</button><button type="button" class="btn ghost" data-days="365">Year</button></div>'
     + (isOp ? '<input type="search" id="repSearch" placeholder="Search ward" aria-label="Search ward">' : '')
     + '<div id="repCompare"></div></div>'
-    + '<div class="glass"><h3>Weekly report (last 7 days)</h3><div class="bar"><button type="button" class="btn" id="repDownload">Download CSV</button></div><div id="repWeek"></div></div>'
+    + '<div class="glass"><h3>Report</h3><div class="bar"><label>From<input type="date" id="repFrom"></label><label>To<input type="date" id="repTo"></label>'
+    + (isOp ? '<label>Ward<select id="repWard"><option value="">All wards</option></select></label>' : '')
+    + '<label>Show<select id="repShow"><option value="all">All days</option><option value="data">Only days with data</option></select></label></div><div class="bar"><button type="button" class="btn" id="repDownload">Download CSV</button></div><div id="repWeek"></div></div>'
     + '<p class="muted" id="repNote"></p>';
   first.parentNode.appendChild(sec);
 
@@ -55,11 +57,14 @@
   }
 
   function weekRows(){
-    const rows = [];
-    myWards().forEach(w => {
-      for(let i = 6; i >= 0; i--){
-        const day = ago(i), b = dayBuzz(w, day), s = daySales(w, day);
-        rows.push([day, w.name, s === null ? "" : s, b === null ? "" : Math.round(b)]);
+    const rows = [], from = $("repFrom").value, to = $("repTo").value, only = isOp ? $("repWard").value : "";
+    if(!from || !to || from > to) return rows;
+    myWards().filter(w => !only || w.name === only).forEach(w => {
+      const d = new Date(from + "T12:00:00");
+      for(let i = 0; i < 731 && key(d) <= to; i++, d.setDate(d.getDate() + 1)){
+        const day = key(d), b = dayBuzz(w, day), v = daySales(w, day);
+        if($("repShow").value === "data" && b === null && v === null) continue;
+        rows.push([day, w.name, v === null ? "" : v, b === null ? "" : Math.round(b)]);
       }
     });
     return rows;
@@ -77,6 +82,7 @@
         }).join("") + '</table>';
     $("repWeek").innerHTML = '<table><tr><th>Date</th><th>Ward</th><th>Medicine sales</th><th>Avg buzz</th></tr>'
       + weekRows().map(r => '<tr>' + r.map(c => '<td>' + safe(c === "" ? "--" : c) + '</td>').join("") + '</tr>').join("") + '</table>';
+    if(!weekRows().length) $("repWeek").innerHTML = '<p class="muted">No rows for this filter. Check the From and To dates.</p>';
     $("repNote").textContent = "(d) = days that have data. Wards without a sensor show no buzz data. " + note;
   }
 
@@ -130,9 +136,12 @@
       const csv = [["Date","Ward","Medicine sales","Avg buzz"]].concat(weekRows()).map(r => r.map(c => '"' + String(c).replace(/"/g,'""') + '"').join(",")).join("\r\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([csv], { type:"text/csv" }));
-      a.download = "weekly-report-" + ago(0) + ".csv";
+      a.download = "report-" + $("repFrom").value + "-to-" + $("repTo").value + ".csv";
       document.body.appendChild(a); a.click(); a.remove();
     }
   });
+  $("repFrom").value = ago(6); $("repTo").value = ago(0);
+  if(isOp) wards.forEach(w => $("repWard").add(new Option(w.name, w.name)));
+  ["repFrom","repTo","repShow"].concat(isOp ? ["repWard"] : []).forEach(id => $(id).addEventListener("change", draw));
   if(isOp) $("repSearch").addEventListener("input", draw);
 })();
