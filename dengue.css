@@ -1,3 +1,18 @@
-body{background-image:url("dengue-bg.svg") !important;background-attachment:fixed !important}
-h1::before{content:"";display:inline-block;width:1.1em;height:1.1em;margin-right:.35em;vertical-align:-.22em;background:url("dengue-icon.svg") center/contain no-repeat}
-#dengueTip{margin:20px auto 8px;padding:12px 18px;max-width:900px;border:1px solid rgba(74,222,128,.35);border-left:5px solid #4ade80;border-radius:12px;background:rgba(74,222,128,.08);font-size:14px;text-align:left}
+body{background:radial-gradient(1000px 600px at 10% -10%,rgba(34,197,94,.28),transparent 60%),radial-gradient(900px 600px at 100% 110%,rgba(163,230,53,.16),transparent 60%),#030a06 !important;background-attachment:fixed !important}
+.glass,.card,.sbox,.note,.stat,.al{background:radial-gradient(420px circle at var(--mx,-500px) var(--my,-500px),rgba(74,222,128,.16),transparent 45%),linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.02)) !important;border:1px solid rgba(134,239,172,.18) !important;border-radius:20px !important;box-shadow:0 20px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);animation:rise .6s ease both;transition:box-shadow .25s,border-color .25s}
+.glass:hover,.card:hover,.sbox:hover,.stat:hover{border-color:rgba(134,239,172,.5) !important;box-shadow:0 20px 60px rgba(34,197,94,.18)}
+.al{border-left:5px solid var(--c) !important}
+@keyframes rise{from{opacity:0;translate:0 18px}to{opacity:1;translate:0 0}}
+h1{letter-spacing:-.02em;text-shadow:0 0 28px rgba(74,222,128,.55)}
+h1::before{content:"";display:inline-block;width:1.1em;height:1.1em;margin-right:.35em;vertical-align:-.22em;background:url("dengue-icon.svg") center/contain no-repeat;filter:drop-shadow(0 0 10px #4ade80)}
+.sbox b,.stat b,.kv strong,.stat-value{background:linear-gradient(90deg,#fff,#86efac);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.btn{background:linear-gradient(100deg,#16a34a,#a3e635) !important;color:#04130a !important;border:0 !important;font-weight:700;box-shadow:0 8px 24px rgba(34,197,94,.35);transition:filter .2s,box-shadow .2s}
+.btn:hover{filter:brightness(1.12);box-shadow:0 10px 34px rgba(163,230,53,.5)}
+.btn.ghost{background:rgba(255,255,255,.06) !important;color:#ecfdf5 !important;border:1px solid rgba(134,239,172,.3) !important;box-shadow:none}
+.sidebar,#side{background:linear-gradient(180deg,rgba(6,32,17,.92),rgba(3,12,7,.92)) !important;border-right:1px solid rgba(134,239,172,.18) !important}
+.nav.active,#side button.on{background:linear-gradient(90deg,rgba(34,197,94,.4),rgba(34,197,94,.04)) !important;box-shadow:inset 4px 0 0 #a3e635}
+input:focus,select:focus{outline:2px solid #4ade80;box-shadow:0 0 0 5px rgba(74,222,128,.18)}
+#bars i{background:linear-gradient(180deg,#a3e635,#15803d) !important;box-shadow:0 0 18px rgba(74,222,128,.45)}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.5;mix-blend-mode:screen}
+#dengueTip{margin:20px auto 8px;padding:12px 18px;max-width:900px;border-radius:999px;border:1px solid rgba(163,230,53,.4);background:rgba(163,230,53,.08);font-size:14px;text-align:center}
+@media(prefers-reduced-motion:reduce){*{animation:none !important}#fx{display:none}}
